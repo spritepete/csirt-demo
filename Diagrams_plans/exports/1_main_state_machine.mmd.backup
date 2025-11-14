@@ -1,0 +1,38 @@
+stateDiagram-v2
+    [*] --> NEW: Email Received No Ticket ID
+    
+    NEW --> OPEN: Take Action Assign Owner
+    
+    OPEN --> OPEN: Analyst Response Substatus AWAITING_REPORTER
+    OPEN --> OPEN: Reporter Reply Substatus AWAITING_ANALYST
+    OPEN --> OPEN: Steal Action Change Owner
+    OPEN --> RESOLVED: Close Action Clear Substatus
+    OPEN --> HIDDEN: Reject or Discard Soft Delete
+    
+    RESOLVED --> OPEN: Reporter Reply Auto-Reopen plus AWAITING_ANALYST
+    
+    HIDDEN --> [*]: Permanently Delete Optional Admin Action
+    RESOLVED --> [*]: Archive After Retention Period
+    
+    note right of NEW
+        Owner: None
+        Substatus: None
+    end note
+    
+    note right of OPEN
+        Owner: Analyst ID
+        Substatus: Optional
+        AWAITING_REPORTER or AWAITING_ANALYST
+    end note
+    
+    note right of RESOLVED
+        Owner: Last Analyst
+        Substatus: None Cleared
+        Resolved_at: Timestamp
+    end note
+    
+    note right of HIDDEN
+        Visible: False
+        Rejection_comment: Required
+        Original state preserved
+    end note

@@ -1,0 +1,27 @@
+flowchart TD
+    Start([Display Ticket in UI]) --> GetTicket[Fetch Ticket Object]
+    
+    GetTicket --> HasSubstatus{substatus not equal null?}
+    
+    HasSubstatus -->|No| DefaultColor[Display Color: Default Grey or White No special indicator]
+    DefaultColor --> End1([Render])
+    
+    HasSubstatus -->|Yes| CheckType{substatus type?}
+    
+    CheckType -->|AWAITING_ANALYST| RedColor[Display Color: RED CSS background-color ef5350 Priority: CRITICAL Sort: Top of queue]
+    
+    CheckType -->|AWAITING_REPORTER| CalcTime[Calculate Time Elapsed: elapsed = now minus substatus_changed_at, elapsed_hours = elapsed divided by 3600]
+    
+    CalcTime --> CompareTime{elapsed_hours greater or equal 24?}
+    
+    CompareTime -->|No| GreenColor[Display Color: GREEN CSS background-color 66bb6a Label: Recent response Timer: Show countdown]
+    
+    CompareTime -->|Yes| YellowColor[Display Color: YELLOW CSS background-color fdd835 Label: Overdue response Warning indicator]
+    
+    RedColor --> End2([Render])
+    GreenColor --> End3([Render])
+    YellowColor --> End4([Render])
+    
+    style RedColor fill:#ef5350,color:#fff
+    style GreenColor fill:#66bb6a,color:#fff
+    style YellowColor fill:#fdd835

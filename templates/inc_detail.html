@@ -1,0 +1,1745 @@
+{% extends "base.html" %}
+
+{% block title %}{{ incident.inc_number }} - INC{% endblock %}
+
+{% block header %}
+<div class="header" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+    <h1>🎯 INC - Incident Detail</h1>
+    <div class="subtitle">{{ incident.inc_number }}</div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.timeline-item { padding: 15px; border-left: 3px solid #f59e0b; margin-bottom: 15px; margin-left: 10px; position: relative; }
+.timeline-item::before { content: ''; width: 14px; height: 14px; background: #f59e0b; border-radius: 50%; position: absolute; left: -9px; top: 20px; border: 3px solid white; }
+.timeline-item.cim { border-left-color: #667eea; }
+.timeline-item.cim::before { background: #667eea; }
+.timeline-item.inv { border-left-color: #10b981; }
+.timeline-item.inv::before { background: #10b981; }
+.linked-card { padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea; }
+.modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+.modal-content { background: white; margin: 5% auto; padding: 30px; border-radius: 8px; width: 80%; max-width: 700px; max-height: 80vh; overflow-y: auto; }
+.close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+.close:hover { color: #000; }
+.case-checkbox { margin: 10px 0; padding: 15px; background: #f8f9fa; border-radius: 6px; border: 2px solid #e5e7eb; cursor: pointer; }
+.case-checkbox:hover { border-color: #667eea; background: #f0f4ff; }
+.case-checkbox input { margin-right: 10px; }
+.case-checkbox.selected { border-color: #667eea; background: #e0e7ff; }
+
+/* v1.7.1: CIM Message Preview Styles */
+/* Card positioning for expand button */
+.linked-cim-card {
+    position: relative;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    border-left: 3px solid #667eea;
+}
+
+/* Expand toggle button */
+.expand-toggle {
+    position: absolute;
+    left: 5px;
+    top: 5px;
+    background: none;
+    border: none;
+    font-size: 14px;
+    color: #667eea;
+    cursor: pointer;
+    padding: 4px 8px;
+    transition: all 0.2s;
+    z-index: 10;
+}
+.expand-toggle:hover {
+    color: #5568d3;
+    transform: scale(1.2);
+}
+.expand-toggle[aria-expanded="true"] {
+    color: #6c757d;
+}
+
+/* Show expand button only in preview mode */
+body.preview-mode-active .expand-toggle {
+    display: block !important;
+}
+
+/* Expansion container */
+.cim-expansion-row {
+    display: none;
+    background: #f9fbff;
+    border-radius: 6px;
+    margin-top: 10px;
+    margin-bottom: 10px;
+}
+.cim-expansion-row.active {
+    display: block;
+}
+.cim-expansion-content {
+    border-left: 3px solid #667eea;
+    padding: 18px;
+    margin: 12px 0;
+}
+
+/* Loading, empty, error states */
+.expansion-loading {
+    font-size: 14px;
+    color: #4f5d75;
+    padding: 12px 0;
+}
+.expansion-empty {
+    font-size: 14px;
+    color: #999;
+    font-style: italic;
+    padding: 12px 0;
+}
+.expansion-error {
+    font-size: 14px;
+    color: #ff6b6b;
+    padding: 12px 0;
+}
+
+/* Event cards */
+.event-card {
+    background: white;
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    border: 1px solid #e0e6ed;
+}
+.event-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 10px;
+}
+.event-direction {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.event-direction.inbound {
+    background: #e3f2fd;
+    color: #1976d2;
+}
+.event-direction.outbound {
+    background: #f3e5f5;
+    color: #7b1fa2;
+}
+.event-direction.internal {
+    background: #fff3e0;
+    color: #f57c00;
+}
+.event-subject {
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 4px;
+}
+.event-meta {
+    text-align: right;
+    font-size: 13px;
+    color: #666;
+}
+.event-status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-right: 8px;
+}
+.event-status-badge.status-completed {
+    background: #d4edda;
+    color: #155724;
+}
+.event-status-badge.status-working {
+    background: #fff3cd;
+    color: #856404;
+}
+.event-status-badge.status-unassigned {
+    background: #f8d7da;
+    color: #721c24;
+}
+.event-body {
+    background: #f9f9f9;
+    padding: 12px;
+    border-radius: 4px;
+    margin: 10px 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+.event-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    color: #666;
+}
+.bulk-label {
+    display: inline-block;
+    padding: 3px 8px;
+    background: #fef3c7;
+    color: #92400e;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 4px;
+}
+
+/* Read More button */
+.read-more-btn {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 6px 12px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.read-more-btn:hover {
+    background: #5568d3;
+}
+
+/* Expand All button */
+.expand-all-btn {
+    padding: 8px 16px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.expand-all-btn:hover {
+    background: #5568d3;
+    transform: translateY(-1px);
+}
+.expand-all-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+.expand-all-btn.collapse-mode {
+    background: #6c757d;
+}
+.expand-all-btn.collapse-mode:hover {
+    background: #5a6268;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; padding-bottom: 20px; border-bottom: 2px solid #f5f5f5; margin-bottom: 20px;">
+        <div>
+            <div style="font-size: 28px; font-weight: bold; color: #f59e0b;">{{ incident.inc_number }}</div>
+            <div style="font-size: 20px; margin-top: 5px;">{{ incident.title }}</div>
+        </div>
+        <div style="text-align: right;">
+            <div><strong>Created:</strong> {{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            <div><strong>Commander:</strong> {{ incident.incident_commander }}</div>
+            <div><strong>Assigned To:</strong> 
+                <span id="assignedUserDisplay">{{ incident.assigned_user.full_name if incident.assigned_user else 'Unassigned' }}</span>
+                <button class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px; margin-left: 5px;" onclick="showAssignModal()">✏️</button>
+            </div>
+            <div style="margin-top: 10px;">
+                <span class="badge" style="background: #fee2e2; color: #991b1b;">{{ incident.severity.upper() }}</span>
+                <span class="badge" style="background: #dbeafe; color: #1e40af;">{{ incident.status.replace('_', ' ').title() }}</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- v1.7.6: Ownership and Status Section -->
+    <div style="background: #f0f9ff; padding: 15px; border-radius: 6px; border: 2px solid #3b82f6; margin-bottom: 20px;">
+        <h3 style="font-size: 16px; margin-bottom: 12px; color: #1e40af;">👥 Ownership & Status</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+            <!-- Original Owner -->
+            <div>
+                <div style="font-size: 12px; color: #666; margin-bottom: 3px;">👤 Owner (Creator)</div>
+                <div style="font-weight: 600; color: #1e40af;">
+                    {{ incident.owner_name or 'Unknown' }}
+                </div>
+                <div style="font-size: 11px; color: #888;">
+                    Created: {{ incident.created_at_timestamp.strftime('%Y-%m-%d %H:%M') if incident.created_at_timestamp else 'N/A' }}
+                </div>
+            </div>
+            
+            <!-- Current Owner -->
+            <div>
+                <div style="font-size: 12px; color: #666; margin-bottom: 3px;">🔄 Current Owner</div>
+                <div style="font-weight: 600; color: #f59e0b;">
+                    {{ incident.current_owner_name or 'Unassigned' }}
+                </div>
+                <div style="font-size: 11px; color: #888;">
+                    Modified: {{ incident.last_modified_at.strftime('%Y-%m-%d %H:%M') if incident.last_modified_at else 'N/A' }}
+                </div>
+            </div>
+            
+            <!-- Status Controls -->
+            <div>
+                <div style="font-size: 12px; color: #666; margin-bottom: 3px;">📊 Status</div>
+                <div style="display: flex; gap: 8px;">
+                    {% if incident.simple_status == 'open' %}
+                        <span style="background: #3b82f6; color: white; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600;">
+                            ● OPEN
+                        </span>
+                        <button class="btn btn-success" style="padding: 6px 12px; font-size: 13px;" onclick="updateIncStatus('{{ incident.inc_number }}', 'resolved')">
+                            ✓ Resolve
+                        </button>
+                    {% else %}
+                        <span style="background: #10b981; color: white; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600;">
+                            ✓ RESOLVED
+                        </span>
+                        <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 13px;" onclick="updateIncStatus('{{ incident.inc_number }}', 'open')">
+                            ↻ Reopen
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div style="background: #fffbeb; padding: 15px; border-radius: 6px; border: 2px solid #fbbf24; margin-bottom: 20px;">
+        <h3 style="font-size: 16px; margin-bottom: 10px; color: #92400e;">⚡ Quick Actions</h3>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-primary" style="background: #10b981;" onclick="showCreateInvModal()">🎯 Create INV Action</button>
+            <button class="btn btn-primary" style="background: #667eea;" onclick="showBulkReplyModal()">📧 Bulk Reply to Cases</button>
+            <button class="btn btn-primary" style="background: #f59e0b;" onclick="bulkAction('notify')">📢 Send Status Update</button>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2 style="color: #667eea; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <span>📦 Linked CIM Cases ({{ linked_cases|length }})</span>
+        <div style="display: flex; align-items: center; gap: 15px; font-size: 14px; font-weight: normal;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" id="previewMessagesToggle"
+                       onchange="togglePreviewMessages(this.checked)">
+                <span>📖 Preview Messages</span>
+            </label>
+            <div id="expandAllContainer" style="display: none;">
+                <button class="expand-all-btn" onclick="toggleExpandAllMessages()">
+                    📂 Expand All Messages
+                </button>
+            </div>
+        </div>
+    </h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px;">
+        {% for case in linked_cases %}
+        <!-- v1.7.1: Modified card for message preview support -->
+        <div class="linked-cim-card" id="cim-card-{{ case.cim_number }}" data-case="{{ case.cim_number }}">
+            <button class="expand-toggle" data-case="{{ case.cim_number }}" 
+                    onclick="event.stopPropagation(); toggleCaseExpansion('{{ case.cim_number }}');" 
+                    aria-expanded="false"
+                    style="display: none;">▶</button>
+            <div class="card-content" onclick="location.href='/cim/{{ case.cim_number }}'" style="cursor: pointer;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span style="font-weight: 600; color: #667eea;">{{ case.cim_number }}</span>
+                    <span class="badge {{ case.status }}">{{ case.status.replace('_', ' ').title() }}</span>
+                </div>
+                <div style="font-size: 14px; margin-bottom: 5px;">{{ case.subject }}</div>
+                <div style="font-size: 12px; color: #666;">👤 {{ case.reporter_name or case.reporter_email }}</div>
+            </div>
+        </div>
+        <!-- v1.7.1: Expansion container for messages -->
+        <div class="cim-expansion-row" id="cim-expansion-{{ case.cim_number }}" style="grid-column: 1 / -1;">
+            <div class="cim-expansion-content" id="cim-expansion-content-{{ case.cim_number }}">
+                <div class="expansion-empty">Click expand to load messages</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card">
+    <h2 style="color: #10b981;">🎯 Linked INV Actions ({{ linked_actions|length }})</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px;">
+        {% for action in linked_actions %}
+        <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #10b981; cursor: pointer;" onclick="location.href='/inv/{{ action.inv_number }}'">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-weight: 600; color: #10b981;">{{ action.inv_number }}</span>
+                <span class="badge" style="background: #fef3c7; color: #92400e;">{{ action.status.replace('_', ' ').title() }}</span>
+            </div>
+            <div style="font-size: 14px; margin-bottom: 5px;">{{ action.title }}</div>
+            <div style="font-size: 12px; color: #666;">📧 {{ action.provider_name }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card">
+    <h2 style="color: #f59e0b;">📅 Unified Timeline</h2>
+    <div style="max-height: 500px; overflow-y: auto;">
+        {% for entry in timeline %}
+        <div class="timeline-item {{ entry.entry_type.split('_')[0] }}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 12px; padding: 3px 8px; border-radius: 10px; font-weight: 600; background: #fef3c7; color: #92400e;">
+                    {{ entry.entry_type.replace('_', ' ').title() }}
+                </span>
+                <span style="font-size: 12px; color: #666;">{{ entry.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+            <div style="font-size: 14px; line-height: 1.5;">
+                {{ entry.icon }} {{ entry.description }}
+                {% if entry.actor %}
+                <br><small>By: {{ entry.actor }}</small>
+                {% endif %}
+                {% if entry.bulk_reply_id %}
+                <br><small style="color: #667eea;">🔗 Bulk Reply ID: {{ entry.bulk_reply_id }}</small>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Create INV Modal -->
+<div id="createInvModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeCreateInvModal()">&times;</span>
+        <h2 style="color: #10b981;">🎯 Create INV Investigation</h2>
+        <p style="color: #666; margin-bottom: 20px;">Create a new investigation action from this incident</p>
+        
+        <form id="createInvForm" onsubmit="createInvAction(event)">
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Action Type:</label>
+                <select id="inv_action_type" class="form-control" required>
+                    <option value="abuse_report_takedown">Abuse Report / Takedown</option>
+                    <option value="domain_suspension">Domain Suspension</option>
+                    <option value="csirt_coordination">CSIRT Coordination</option>
+                </select>
+            </div>
+            
+            <!-- Phase 5: Template Selector -->
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">
+                    Template (optional):
+                    <span style="font-weight: normal; color: #666; font-size: 13px;">- auto-fill from template</span>
+                </label>
+                <select id="inv_template" class="form-control" onchange="loadInvTemplate()">
+                    <option value="">-- No template (manual entry) --</option>
+                    <!-- Templates loaded via JavaScript -->
+                </select>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Title:</label>
+                <input type="text" id="inv_title" class="form-control" value="Takedown action for {{ incident.inc_number }}" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Target Asset:</label>
+                <input type="text" id="inv_target_asset" class="form-control" 
+                       placeholder="e.g., malicious.com or 1.2.3.4" 
+                       onblur="detectProviderFromAsset()" 
+                       required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Provider Name:</label>
+                <input type="text" id="inv_provider_name" class="form-control" placeholder="e.g., CloudFlare" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Provider Contact:</label>
+                <input type="email" id="inv_provider_contact" class="form-control" placeholder="abuse@provider.com" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Assign To:</label>
+                <select id="inv_assign_to" class="form-control">
+                    <option value="">-- Unassigned --</option>
+                </select>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Description:</label>
+                <textarea id="inv_description" class="form-control" rows="4" placeholder="Investigation description...">Investigation triggered from {{ incident.inc_number }}</textarea>
+            </div>
+            
+            <!-- Email Composer Section -->
+            <div style="margin-bottom: 20px; padding: 15px; background: #f0fdf4; border: 2px solid #10b981; border-radius: 8px;">
+                <div style="margin-bottom: 15px;">
+                    <label style="display: flex; align-items: center; cursor: pointer; font-weight: 600;">
+                        <input type="checkbox" id="send_initial_email_checkbox" style="margin-right: 10px; width: 18px; height: 18px;" onchange="toggleEmailComposerSection()">
+                        <span>📧 Send initial email to provider</span>
+                        <span style="font-weight: normal; color: #666; font-size: 13px; margin-left: 8px;">(optional - compose email now)</span>
+                    </label>
+                </div>
+                
+                <!-- Email Composer Fields (hidden by default) -->
+                <div id="create_inv_email_section" style="display: none; border-top: 1px solid #d1d5db; padding-top: 15px; margin-top: 10px;">
+                    <h4 style="color: #10b981; margin-bottom: 15px;">✉️ Initial Email</h4>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600;">
+                            Email Template:
+                            <span style="font-weight: normal; color: #666; font-size: 13px;">- pre-populate email content</span>
+                        </label>
+                        <select id="create_inv_email_template" class="form-control" onchange="loadEmailTemplateForCreate()">
+                            <option value="">-- Select email template --</option>
+                            <!-- Templates loaded via JavaScript -->
+                        </select>
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600;">To:</label>
+                        <input type="email" id="create_inv_email_to" class="form-control" readonly 
+                               style="background: #f3f4f6;" 
+                               placeholder="(auto-filled from Provider Contact)">
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600;">CC:</label>
+                        <input type="text" id="create_inv_email_cc" class="form-control" 
+                               placeholder="Optional: cc1@example.com, cc2@example.com">
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600;">Subject:</label>
+                        <input type="text" id="create_inv_email_subject" class="form-control" 
+                               placeholder="Email subject...">
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600;">Message Body:</label>
+                        <textarea id="create_inv_email_body" class="form-control" rows="8" 
+                                  placeholder="Email message..."></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn" onclick="closeCreateInvModal()">Cancel</button>
+                <button type="submit" id="create_inv_only_btn" class="btn btn-primary" style="background: #10b981;">Create Investigation</button>
+                <button type="button" id="create_inv_and_send_btn" class="btn btn-primary" 
+                        style="background: #10b981; display: none;" 
+                        onclick="createInvWithEmail(event)">
+                    Create Investigation & Send Email
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bulk Reply Modal -->
+<div id="bulkReplyModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeBulkReplyModal()">&times;</span>
+        <h2 style="color: #667eea;">📧 Bulk Reply to CIM Cases</h2>
+        <p style="color: #666; margin-bottom: 20px;">Select cases and compose a message to send to reporters</p>
+        
+        <div id="caseSelectionStep">
+            <div style="margin-bottom: 15px; padding: 10px; background: #f0f4ff; border-radius: 6px; border-left: 3px solid #667eea;">
+                <strong>Step 1:</strong> Select cases to send bulk reply
+                <div style="margin-top: 10px;">
+                    <button class="btn" style="font-size: 12px; padding: 5px 10px;" onclick="selectAllCases()">Select All</button>
+                    <button class="btn" style="font-size: 12px; padding: 5px 10px;" onclick="selectNoneCases()">Select None</button>
+                    <span id="selectedCount" style="margin-left: 15px; color: #667eea; font-weight: 600;">0 selected</span>
+                </div>
+            </div>
+            
+            <div id="casesList" style="max-height: 300px; overflow-y: auto; margin-bottom: 20px;">
+                <!-- Cases will be loaded here -->
+            </div>
+            
+            <button class="btn btn-primary" onclick="proceedToMessageComposition()" style="background: #667eea; width: 100%;">
+                Next: Compose Message →
+            </button>
+        </div>
+        
+        <div id="messageCompositionStep" style="display: none;">
+            <div style="margin-bottom: 15px; padding: 10px; background: #f0f4ff; border-radius: 6px; border-left: 3px solid #667eea;">
+                <strong>Step 2:</strong> Compose message
+                <button class="btn" style="font-size: 12px; padding: 5px 10px; float: right;" onclick="backToCaseSelection()">← Back to Selection</button>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Message Subject:</label>
+                <input type="text" id="bulk_message_subject" class="form-control" value="Update from CSIRT Team" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Template:</label>
+                <select id="message_template" class="form-control" onchange="applyTemplate()">
+                    <option value="">-- Select template --</option>
+                    <option value="status_update">Status Update</option>
+                    <option value="request_info">Request Additional Information</option>
+                    <option value="resolution">Resolution Notice</option>
+                </select>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Message Body:</label>
+                <textarea id="bulk_message_body" class="form-control" rows="8" placeholder="Type your message here..." required></textarea>
+            </div>
+            
+            <div style="background: #fef3c7; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+                <strong>Preview:</strong>
+                <div id="bulkPreview" style="margin-top: 10px; font-size: 14px;"></div>
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                <button class="btn" onclick="closeBulkReplyModal()" style="flex: 1;">Cancel</button>
+                <button class="btn btn-primary" onclick="executeBulkReply()" style="background: #667eea; flex: 2;">Send to <span id="finalCount">0</span> Cases</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Assignment Modal -->
+<div id="assignModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <span class="close" onclick="closeAssignModal()">&times;</span>
+        <h2 style="color: #f59e0b;">Change Assignment</h2>
+        <p style="color: #666; margin-bottom: 20px;">Assign this incident to a team member</p>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: 600;">Assign To:</label>
+            <select id="assignUser" class="form-control" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                <option value="">-- Unassigned --</option>
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button type="button" class="btn" onclick="closeAssignModal()">Cancel</button>
+            <button type="button" class="btn btn-primary" style="background: #f59e0b;" onclick="changeAssignment()">Assign</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<!-- TinyMCE CDN - DISABLED (no-api-key doesn't work properly) -->
+<!-- Get free key from https://www.tiny.cloud/auth/signup/ to re-enable -->
+<!-- <script src="https://cdn.tiny.cloud/1/no-api-key/tinymce/6/tinymce.min.js" referrerpolicy="origin"></script> -->
+
+<script>
+// ========== v1.7.1: CIM Message Preview JavaScript ==========
+
+// State variables
+let previewMessagesEnabled = false;
+const expandedCases = new Set();
+let expandedCaseId = null;
+const eventCache = new Map();
+const BATCH_SIZE = 5;
+const BATCH_DELAY = 100;
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    setupPreviewMessages();
+});
+
+// Setup function
+function setupPreviewMessages() {
+    const previewEnabled = sessionStorage.getItem('inc_preview_messages') === 'true';
+    if (previewEnabled) {
+        previewMessagesEnabled = true;
+        const toggle = document.getElementById('previewMessagesToggle');
+        if (toggle) toggle.checked = true;
+        document.body.classList.add('preview-mode-active');
+        const expandAllContainer = document.getElementById('expandAllContainer');
+        if (expandAllContainer) expandAllContainer.style.display = 'block';
+    }
+}
+
+// Toggle preview messages
+function togglePreviewMessages(enabled) {
+    previewMessagesEnabled = enabled;
+    sessionStorage.setItem('inc_preview_messages', enabled ? 'true' : 'false');
+    if (enabled) {
+        document.body.classList.add('preview-mode-active');
+    } else {
+        document.body.classList.remove('preview-mode-active');
+    }
+    const expandAllContainer = document.getElementById('expandAllContainer');
+    if (expandAllContainer) expandAllContainer.style.display = enabled ? 'block' : 'none';
+    if (!enabled) {
+        expandedCases.forEach(cimNumber => collapseCase(cimNumber));
+        expandedCases.clear();
+        expandedCaseId = null;
+    }
+    showToast(enabled ? 'Preview mode enabled - click to expand cases' : 'Preview mode disabled', 'success');
+}
+
+function fetchCaseEvents(cimNumber, options = {}) {
+    const { force = false } = options;
+    if (!force && eventCache.has(cimNumber)) return Promise.resolve(eventCache.get(cimNumber));
+    return fetch(`/api/cim/cases/${cimNumber}/events`)
+        .then(r => { if (!r.ok) throw new Error('Unable to load events'); return r.json(); })
+        .then(data => { eventCache.set(cimNumber, data); return data; });
+}
+
+function expandCase(cimNumber) {
+    const row = document.getElementById(`cim-expansion-${cimNumber}`);
+    const button = document.querySelector(`.expand-toggle[data-case="${cimNumber}"]`);
+    const container = document.getElementById(`cim-expansion-content-${cimNumber}`);
+    if (!row || !button || !container) return;
+    expandedCaseId = cimNumber;
+    row.classList.add('active');
+    button.setAttribute('aria-expanded', 'true');
+    button.textContent = '▼';
+    container.innerHTML = '<div class="expansion-loading">⏳ Loading messages...</div>';
+    fetchCaseEvents(cimNumber).then(data => renderCaseEvents(cimNumber, data.events || []))
+        .catch(e => container.innerHTML = `<div class="expansion-error">❌ ${escapeHtml(e.message || 'Failed to load messages')}</div>`);
+}
+
+function collapseCase(cimNumber) {
+    const row = document.getElementById(`cim-expansion-${cimNumber}`);
+    const button = document.querySelector(`.expand-toggle[data-case="${cimNumber}"]`);
+    if (row) row.classList.remove('active');
+    if (button) { button.setAttribute('aria-expanded', 'false'); button.textContent = '▶'; }
+    if (expandedCaseId === cimNumber) expandedCaseId = null;
+}
+
+function toggleCaseExpansion(cimNumber) {
+    if (previewMessagesEnabled) {
+        if (expandedCases.has(cimNumber)) { collapseCase(cimNumber); expandedCases.delete(cimNumber); }
+        else { expandCase(cimNumber); expandedCases.add(cimNumber); }
+    } else {
+        if (expandedCaseId === cimNumber) { collapseCase(cimNumber); return; }
+        if (expandedCaseId) collapseCase(expandedCaseId);
+        expandCase(cimNumber);
+    }
+}
+
+function renderCaseEvents(cimNumber, events) {
+    const container = document.getElementById(`cim-expansion-content-${cimNumber}`);
+    if (!container) return;
+    if (!events.length) { container.innerHTML = '<div class="expansion-empty">📭 No messages available yet.</div>'; return; }
+    container.innerHTML = events.map(e => buildEventCard(e, cimNumber)).join('');
+}
+
+function buildEventCard(event, cimNumber) {
+    const statusMeta = getEventStatusMeta(event.work_status);
+    const directionMeta = getEventDirectionMeta(event.direction);
+    const timestamp = formatTimestamp(event.timestamp);
+    const analystText = getAnalystText(event);
+    const bulkChip = event.is_bulk_reply ? `<span class="bulk-label">📧 Bulk Reply${event.bulk_reply_id ? ` • ${escapeHtml(event.bulk_reply_id)}` : ''}</span>` : '';
+    const bodyHtml = renderMessageBody(event);
+    return `<div class="event-card" id="event-${event.id}">
+        <div class="event-header"><div><div class="event-direction ${directionMeta.className}">${directionMeta.label}</div>
+        <div class="event-subject">${escapeHtml(event.subject || '(No subject)')}</div>${bulkChip}</div>
+        <div class="event-meta"><span class="event-status-badge ${statusMeta.className}">${statusMeta.label}</span><span>${timestamp}</span></div></div>
+        ${bodyHtml}<div class="event-footer"><div>${analystText}</div></div></div>`;
+}
+
+function renderMessageBody(event) {
+    if (!event.body) return '<div class="event-body"><em>No message body provided.</em></div>';
+    const fullBody = escapeHtml(event.body).replace(/\n/g, '<br>');
+    const PREVIEW_LENGTH = 200;
+    if (event.body.length <= PREVIEW_LENGTH) return `<div class="event-body">${fullBody}</div>`;
+    const preview = escapeHtml(event.body.substring(0, PREVIEW_LENGTH)).replace(/\n/g, '<br>');
+    return `<div class="event-body"><div class="message-preview" id="preview-${event.id}">${preview}...
+        <button class="read-more-btn" onclick="toggleMessageExpansion(${event.id}, true)">📖 Read More</button></div>
+        <div class="message-full" id="full-${event.id}" style="display: none;">${fullBody}
+        <button class="read-more-btn" onclick="toggleMessageExpansion(${event.id}, false)">📕 Read Less</button></div></div>`;
+}
+
+function toggleMessageExpansion(eventId, showFull) {
+    const preview = document.getElementById(`preview-${eventId}`);
+    const full = document.getElementById(`full-${eventId}`);
+    if (preview && full) {
+        if (showFull) { preview.style.display = 'none'; full.style.display = 'block'; }
+        else { preview.style.display = 'block'; full.style.display = 'none'; }
+    }
+}
+
+function toggleExpandAllMessages() {
+    const button = document.querySelector('.expand-all-btn');
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    const visibleCaseCards = Array.from(document.querySelectorAll('.linked-cim-card')).filter(c => c.style.display !== 'none');
+    const allExpanded = visibleCaseCards.every(c => expandedCases.has(c.dataset.case));
+    if (allExpanded) {
+        visibleCaseCards.forEach(c => { const cim = c.dataset.case; if (expandedCases.has(cim)) { collapseCase(cim); expandedCases.delete(cim); }});
+        button.textContent = '📂 Expand All Messages';
+        button.classList.remove('collapse-mode');
+        showToast('All messages collapsed', 'success');
+        button.disabled = false;
+    } else {
+        const casesToExpand = visibleCaseCards.map(c => c.dataset.case).filter(cim => !expandedCases.has(cim));
+        button.textContent = '⏳ Expanding...';
+        showToast(`Expanding ${casesToExpand.length} case${casesToExpand.length !== 1 ? 's' : ''}...`, 'success');
+        let currentBatch = 0;
+        const expandNextBatch = () => {
+            const start = currentBatch * BATCH_SIZE;
+            const end = Math.min(start + BATCH_SIZE, casesToExpand.length);
+            for (let i = start; i < end; i++) { const cim = casesToExpand[i]; expandCase(cim); expandedCases.add(cim); }
+            currentBatch++;
+            if (end < casesToExpand.length) setTimeout(expandNextBatch, BATCH_DELAY);
+            else { button.textContent = '📁 Collapse All Messages'; button.classList.add('collapse-mode'); button.disabled = false;
+                showToast(`Expanded ${casesToExpand.length} case${casesToExpand.length !== 1 ? 's' : ''}`, 'success'); }
+        };
+        expandNextBatch();
+    }
+}
+
+function getEventStatusMeta(status) {
+    switch (status) {
+        case 'completed': return { className: 'status-completed', label: '✓ Completed' };
+        case 'working': return { className: 'status-working', label: '👤 Working' };
+        default: return { className: 'status-unassigned', label: '⚠️ Unassigned' };
+    }
+}
+
+function getEventDirectionMeta(direction) {
+    switch ((direction || '').toLowerCase()) {
+        case 'inbound': return { className: 'inbound', label: '📧 Inbound' };
+        case 'internal': return { className: 'internal', label: '📝 Internal' };
+        default: return { className: 'outbound', label: '📤 Outbound' };
+    }
+}
+
+function getAnalystText(event) {
+    if (event.work_status === 'completed') return '✓ Completed';
+    if (event.working_analyst_name) return `👤 ${escapeHtml(event.working_analyst_name)}`;
+    return '⚠️ Unassigned';
+}
+
+function formatTimestamp(timestamp) {
+    if (!timestamp) return '';
+    const d = new Date(timestamp);
+    return d.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.textContent = message;
+    toast.style.cssText = `position: fixed; bottom: 20px; right: 20px; padding: 12px 24px; background: ${type === 'success' ? '#10b981' : '#667eea'};
+        color: white; border-radius: 6px; font-size: 14px; font-weight: 600; z-index: 10000; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.3s ease;`;
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.style.animation = 'slideOut 0.3s ease'; setTimeout(() => toast.remove(), 300); }, 3000);
+}
+
+if (!document.getElementById('toast-animations')) {
+    const style = document.createElement('style');
+    style.id = 'toast-animations';
+    style.textContent = `@keyframes slideIn { from { transform: translateX(400px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes slideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(400px); opacity: 0; } }`;
+    document.head.appendChild(style);
+}
+
+// ========== End v1.7.1: CIM Message Preview JavaScript ==========
+
+let selectedCases = [];
+let availableCases = [];
+
+function bulkAction(type) {
+    if (!confirm(`Execute bulk action: ${type}?`)) return;
+    
+    fetch('/api/inc/{{ incident.inc_number }}/bulk-action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action_type: type, analyst: 'Manual'})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert(`Bulk action completed on ${data.cases_affected} cases`);
+            location.reload();
+        }
+    });
+}
+
+// ========== Create INV Functions ==========
+function showCreateInvModal() {
+    document.getElementById('createInvModal').style.display = 'block';
+    loadUsersForInvAssignment();
+    loadInvTemplates(); // Phase 5: Load templates
+    autoPopulateFromIncident(); // Phase 5: Auto-populate fields
+}
+
+function closeCreateInvModal() {
+    document.getElementById('createInvModal').style.display = 'none';
+}
+
+function loadUsersForInvAssignment() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('inv_assign_to');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                select.innerHTML += `<option value="${user.username}">${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+
+// Phase 5: Template loading functions
+function loadInvTemplates() {
+    fetch('/api/inv/templates')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('inv_template');
+            if (data.success && data.templates) {
+                // Keep first option (no template)
+                const options = data.templates.map(t => 
+                    `<option value="${t.id}">${t.name} (${t.action_type})</option>`
+                ).join('');
+                select.innerHTML = '<option value="">-- No template (manual entry) --</option>' + options;
+            }
+        })
+        .catch(err => console.error('Error loading templates:', err));
+}
+
+function loadInvTemplate() {
+    const templateId = document.getElementById('inv_template').value;
+    if (!templateId) return; // No template selected
+    
+    fetch(`/api/inv/templates/${templateId}`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.success && data.template) {
+                // Populate fields from template
+                document.getElementById('inv_action_type').value = data.template.action_type;
+                
+                // Apply template to description (with variable substitution)
+                const description = substituteInvVariables(data.template.body_template);
+                document.getElementById('inv_description').value = description;
+                
+                showToast('Template applied successfully', 'success');
+            }
+        })
+        .catch(err => {
+            console.error('Error loading template:', err);
+            showToast('Error loading template', 'error');
+        });
+}
+
+function substituteInvVariables(template) {
+    if (!template) return '';
+    
+    // Build variable map from incident context
+    const variables = {
+        'inv_number': 'INV-XXXX-XXXXX', // Will be assigned after creation
+        'title': document.getElementById('inv_title').value || '',
+        'incident_number': '{{ incident.inc_number }}',
+        'incident_title': '{{ incident.title }}',
+        'incident_date': '{{ incident.created_at.strftime("%Y-%m-%d") }}',
+        'incident_type': '{{ incident.incident_type }}',
+        'severity': '{{ incident.severity }}',
+        'incident_commander': '{{ incident.incident_commander }}',
+        'target_asset': document.getElementById('inv_target_asset').value || '',
+        'provider_name': document.getElementById('inv_provider_name').value || '',
+        'provider_contact': document.getElementById('inv_provider_contact').value || '',
+        'csirt_name': 'CSIRT Team',
+        'csirt_email': 'csirt@company.com'
+    };
+    
+    // Replace all variables
+    let result = template;
+    {% raw %}
+    for (const [key, value] of Object.entries(variables)) {
+        const regex = new RegExp('\\{\\{' + key + '\\}\\}', 'g');
+        result = result.replace(regex, value);
+    }
+    {% endraw %}
+    
+    return result;
+}
+
+// Phase 5: Auto-populate fields from incident context
+function autoPopulateFromIncident() {
+    // Auto-fill title based on action type
+    const titleField = document.getElementById('inv_title');
+    const actionType = document.getElementById('inv_action_type').value;
+    
+    // Generate smart title based on action type
+    let actionLabel = 'Investigation';
+    if (actionType === 'abuse_report_takedown') actionLabel = 'Takedown Request';
+    if (actionType === 'domain_suspension') actionLabel = 'Domain Suspension Request';
+    if (actionType === 'csirt_coordination') actionLabel = 'CSIRT Coordination';
+    
+    // Check if title is still default or empty
+    const defaultTitle = 'Takedown action for {{ incident.inc_number }}';
+    if (!titleField.value || titleField.value === defaultTitle) {
+        const incidentTitle = '{{ incident.title }}'.substring(0, 50);
+        titleField.value = `${actionLabel} - {{ incident.inc_number }} - ${incidentTitle}`;
+    }
+    
+    // Auto-populate description with incident context
+    const descField = document.getElementById('inv_description');
+    const defaultDesc = 'Investigation triggered from {{ incident.inc_number }}';
+    
+    if (!descField.value || descField.value === defaultDesc) {
+        descField.value = `Investigation Action for Incident {{ incident.inc_number }}
+
+=== Incident Details ===
+Incident: {{ incident.inc_number }}
+Title: {{ incident.title }}
+Type: {{ incident.incident_type }}
+Severity: {{ incident.severity }}
+Commander: {{ incident.incident_commander }}
+Created: {{ incident.created_at.strftime("%Y-%m-%d %H:%M") }}
+
+=== Request ===
+We are requesting your assistance in investigating and taking action on the above incident.
+
+Please review the details provided and respond with:
+1. Confirmation of receipt
+2. Initial assessment
+3. Proposed timeline for action
+4. Any additional information required
+
+Thank you for your cooperation.
+
+Best regards,
+CSIRT Team`;
+    }
+}
+
+// Phase 5: Smart provider detection from target asset
+function detectProviderFromAsset() {
+    const asset = document.getElementById('inv_target_asset').value.trim();
+    if (!asset) return;
+    
+    // Extract domain from URL or use as-is
+    let domain = asset;
+    try {
+        if (asset.startsWith('http://') || asset.startsWith('https://')) {
+            const url = new URL(asset);
+            domain = url.hostname;
+        }
+    } catch(e) {
+        // Not a URL, might be domain or IP
+    }
+    
+    // Known provider mappings (can be extended)
+    const providerMappings = {
+        'cloudflare.com': { name: 'Cloudflare', contact: 'abuse@cloudflare.com' },
+        'cloudflare.net': { name: 'Cloudflare', contact: 'abuse@cloudflare.com' },
+        'amazonaws.com': { name: 'Amazon Web Services', contact: 'abuse@amazonaws.com' },
+        'aws.com': { name: 'Amazon Web Services', contact: 'abuse@amazonaws.com' },
+        'azure.com': { name: 'Microsoft Azure', contact: 'abuse@microsoft.com' },
+        'azurewebsites.net': { name: 'Microsoft Azure', contact: 'abuse@microsoft.com' },
+        'googleusercontent.com': { name: 'Google Cloud', contact: 'abuse@google.com' },
+        'googleapis.com': { name: 'Google Cloud', contact: 'abuse@google.com' },
+        'appspot.com': { name: 'Google Cloud', contact: 'abuse@google.com' },
+        'digitalocean.com': { name: 'DigitalOcean', contact: 'abuse@digitalocean.com' },
+        'digitaloceanspaces.com': { name: 'DigitalOcean', contact: 'abuse@digitalocean.com' },
+        'linode.com': { name: 'Linode', contact: 'abuse@linode.com' },
+        'vultr.com': { name: 'Vultr', contact: 'abuse@vultr.com' },
+        'ovh.com': { name: 'OVH', contact: 'abuse@ovh.net' },
+        'ovh.net': { name: 'OVH', contact: 'abuse@ovh.net' },
+        'hetzner.com': { name: 'Hetzner', contact: 'abuse@hetzner.com' },
+        'contabo.com': { name: 'Contabo', contact: 'abuse@contabo.com' },
+        'godaddy.com': { name: 'GoDaddy', contact: 'abuse@godaddy.com' },
+        'namecheap.com': { name: 'Namecheap', contact: 'abuse@namecheap.com' },
+        'ionos.com': { name: 'IONOS', contact: 'abuse@ionos.com' }
+    };
+    
+    // Check if domain matches known provider
+    for (const [providerDomain, info] of Object.entries(providerMappings)) {
+        if (domain.includes(providerDomain)) {
+            document.getElementById('inv_provider_name').value = info.name;
+            document.getElementById('inv_provider_contact').value = info.contact;
+            showToast(`✅ Provider detected: ${info.name}`, 'success');
+            return;
+        }
+    }
+    
+    // If IP address, suggest ISP lookup
+    if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(asset)) {
+        showToast('ℹ️ IP address detected - please lookup ISP manually', 'info');
+        return;
+    }
+    
+    // Unknown provider - suggest manual entry
+    if (domain.includes('.')) {
+        showToast('ℹ️ Unknown provider - please enter manually', 'info');
+    }
+}
+
+// Phase 5: Update title when action type changes
+document.addEventListener('DOMContentLoaded', function() {
+    const actionTypeSelect = document.getElementById('inv_action_type');
+    if (actionTypeSelect) {
+        actionTypeSelect.addEventListener('change', function() {
+            // Re-populate title with new action type
+            const titleField = document.getElementById('inv_title');
+            const actionType = this.value;
+            
+            let actionLabel = 'Investigation';
+            if (actionType === 'abuse_report_takedown') actionLabel = 'Takedown Request';
+            if (actionType === 'domain_suspension') actionLabel = 'Domain Suspension Request';
+            if (actionType === 'csirt_coordination') actionLabel = 'CSIRT Coordination';
+            
+            const incidentTitle = '{{ incident.title }}'.substring(0, 50);
+            titleField.value = `${actionLabel} - {{ incident.inc_number }} - ${incidentTitle}`;
+        });
+    }
+});
+
+// Phase 5: Enhanced form validation
+function validateInvForm() {
+    const errors = [];
+    
+    // Get field values
+    const actionType = document.getElementById('inv_action_type').value.trim();
+    const title = document.getElementById('inv_title').value.trim();
+    const asset = document.getElementById('inv_target_asset').value.trim();
+    const providerName = document.getElementById('inv_provider_name').value.trim();
+    const providerContact = document.getElementById('inv_provider_contact').value.trim();
+    const description = document.getElementById('inv_description').value.trim();
+    
+    // Required field validation
+    if (!actionType) errors.push('❌ Action Type is required');
+    if (!title) errors.push('❌ Title is required');
+    if (!asset) errors.push('❌ Target Asset is required');
+    if (!providerName) errors.push('❌ Provider Name is required');
+    if (!providerContact) errors.push('❌ Provider Contact is required');
+    if (!description) errors.push('❌ Description is required');
+    
+    // Email format validation
+    if (providerContact) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(providerContact)) {
+            errors.push('❌ Provider Contact must be a valid email address');
+        }
+    }
+    
+    // Asset format validation (URL, domain, or IP)
+    if (asset) {
+        const isUrl = asset.startsWith('http://') || asset.startsWith('https://');
+        const isDomain = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]?\.[a-zA-Z]{2,}$/.test(asset);
+        const isIp = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(asset);
+        
+        if (!isUrl && !isDomain && !isIp) {
+            errors.push('❌ Target Asset must be a URL (http://...), domain name (example.com), or IP address (1.2.3.4)');
+        }
+        
+        // Additional IP validation (range check)
+        if (isIp) {
+            const parts = asset.split('.');
+            const invalidParts = parts.filter(part => parseInt(part) > 255);
+            if (invalidParts.length > 0) {
+                errors.push('❌ Invalid IP address: each octet must be 0-255');
+            }
+        }
+    }
+    
+    // Title length validation (not too short)
+    if (title && title.length < 10) {
+        errors.push('⚠️ Title should be at least 10 characters for clarity');
+    }
+    
+    // Description length validation (not too short)
+    if (description && description.length < 20) {
+        errors.push('⚠️ Description should be at least 20 characters to provide adequate context');
+    }
+    
+    // Show errors if any
+    if (errors.length > 0) {
+        const errorMessage = '⚠️ Please fix the following issues:\n\n' + errors.join('\n');
+        alert(errorMessage);
+        return false;
+    }
+    
+    return true;
+}
+
+function createInvAction(event) {
+    event.preventDefault();
+    
+    // Phase 5: Validate form before submission
+    if (!validateInvForm()) {
+        return; // Stop if validation fails
+    }
+    
+    const data = {
+        action_type: document.getElementById('inv_action_type').value,
+        title: document.getElementById('inv_title').value,
+        target_asset: document.getElementById('inv_target_asset').value,
+        provider_name: document.getElementById('inv_provider_name').value,
+        provider_contact: document.getElementById('inv_provider_contact').value,
+        description: document.getElementById('inv_description').value,
+        assigned_to: document.getElementById('inv_assign_to').value || null,
+        analyst: 'Manual'
+    };
+    
+    fetch('/api/inc/{{ incident.inc_number }}/create-inv', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            alert(`Investigation ${result.inv_number} created successfully!`);
+            window.location.href = result.redirect;
+        } else {
+            alert('Error creating investigation: ' + (result.error || 'Unknown error'));
+        }
+    })
+    .catch(err => alert('Error: ' + err));
+}
+
+// ========== Bulk Reply Functions ==========
+function showBulkReplyModal() {
+    document.getElementById('bulkReplyModal').style.display = 'block';
+    loadCasesForBulkReply();
+}
+
+function closeBulkReplyModal() {
+    document.getElementById('bulkReplyModal').style.display = 'none';
+    selectedCases = [];
+}
+
+function loadCasesForBulkReply() {
+    fetch('/api/inc/{{ incident.inc_number }}/prepare-bulk-reply')
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            availableCases = data.cases;
+            renderCasesList();
+        }
+    })
+    .catch(err => alert('Error loading cases: ' + err));
+}
+
+function renderCasesList() {
+    const container = document.getElementById('casesList');
+    if (availableCases.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: #666;">No cases available for bulk reply</p>';
+        return;
+    }
+    
+    container.innerHTML = availableCases.map(c => `
+        <div class="case-checkbox ${selectedCases.includes(c.cim_number) ? 'selected' : ''}" 
+             onclick="toggleCase('${c.cim_number}')">
+            <input type="checkbox" ${selectedCases.includes(c.cim_number) ? 'checked' : ''} 
+                   onchange="toggleCase('${c.cim_number}')">
+            <strong>${c.cim_number}</strong> - ${c.subject}
+            <br><small style="color: #666;">👤 ${c.reporter_name || c.reporter_email} | Status: ${c.status}</small>
+        </div>
+    `).join('');
+    
+    updateSelectedCount();
+}
+
+function toggleCase(cimNumber) {
+    if (selectedCases.includes(cimNumber)) {
+        selectedCases = selectedCases.filter(c => c !== cimNumber);
+    } else {
+        selectedCases.push(cimNumber);
+    }
+    renderCasesList();
+}
+
+function selectAllCases() {
+    selectedCases = availableCases.map(c => c.cim_number);
+    renderCasesList();
+}
+
+function selectNoneCases() {
+    selectedCases = [];
+    renderCasesList();
+}
+
+function updateSelectedCount() {
+    document.getElementById('selectedCount').textContent = `${selectedCases.length} selected`;
+    document.getElementById('finalCount').textContent = selectedCases.length;
+}
+
+function proceedToMessageComposition() {
+    if (selectedCases.length === 0) {
+        alert('Please select at least one case');
+        return;
+    }
+    
+    document.getElementById('caseSelectionStep').style.display = 'none';
+    document.getElementById('messageCompositionStep').style.display = 'block';
+    updateBulkPreview();
+}
+
+function backToCaseSelection() {
+    document.getElementById('messageCompositionStep').style.display = 'none';
+    document.getElementById('caseSelectionStep').style.display = 'block';
+}
+
+function applyTemplate() {
+    const template = document.getElementById('message_template').value;
+    const templates = {
+        'status_update': `Dear Reporter,
+
+We are writing to update you on the status of your reported security incident.
+
+Our team has been actively investigating the issue and we have made significant progress. The incident has been escalated to our coordination team and we are taking appropriate actions.
+
+We will continue to keep you informed of any developments.
+
+Best regards,
+CSIRT Team`,
+        'request_info': `Dear Reporter,
+
+Thank you for your report. We are investigating the incident and require additional information to proceed.
+
+Could you please provide:
+- Additional details about when the incident occurred
+- Any relevant screenshots or evidence
+- Impact assessment on your systems
+
+Your cooperation is greatly appreciated.
+
+Best regards,
+CSIRT Team`,
+        'resolution': `Dear Reporter,
+
+We are pleased to inform you that the security incident you reported has been resolved.
+
+Our team has completed the investigation and taken necessary remediation actions. The threat has been neutralized and appropriate measures have been implemented.
+
+Thank you for your vigilance and cooperation.
+
+Best regards,
+CSIRT Team`
+    };
+    
+    if (template && templates[template]) {
+        document.getElementById('bulk_message_body').value = templates[template];
+        updateBulkPreview();
+    }
+}
+
+function updateBulkPreview() {
+    const subject = document.getElementById('bulk_message_subject').value || 'Update from CSIRT Team';
+    const body = document.getElementById('bulk_message_body').value || '(No message)';
+    document.getElementById('bulkPreview').innerHTML = `
+        <strong>Subject:</strong> ${subject}<br>
+        <strong>Will be sent to:</strong> ${selectedCases.length} reporter(s)<br>
+        <strong>Message preview:</strong><br>
+        <div style="background: white; padding: 10px; margin-top: 10px; border-radius: 4px; white-space: pre-wrap;">${body.substring(0, 200)}${body.length > 200 ? '...' : ''}</div>
+    `;
+}
+
+// Update preview when typing
+document.addEventListener('DOMContentLoaded', function() {
+    const subjectInput = document.getElementById('bulk_message_subject');
+    const bodyInput = document.getElementById('bulk_message_body');
+    if (subjectInput) subjectInput.addEventListener('input', updateBulkPreview);
+    if (bodyInput) bodyInput.addEventListener('input', updateBulkPreview);
+});
+
+function executeBulkReply() {
+    if (selectedCases.length === 0) {
+        alert('No cases selected');
+        return;
+    }
+    
+    const subject = document.getElementById('bulk_message_subject').value;
+    const body = document.getElementById('bulk_message_body').value;
+    
+    if (!body.trim()) {
+        alert('Please enter a message');
+        return;
+    }
+    
+    if (!confirm(`Send this message to ${selectedCases.length} reporter(s)?`)) {
+        return;
+    }
+    
+    const data = {
+        selected_cases: selectedCases,
+        message_subject: subject,
+        message_body: body,
+        analyst: 'Manual'
+    };
+    
+    fetch('/api/inc/{{ incident.inc_number }}/execute-bulk-reply', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            alert(`Bulk reply sent successfully!\n\nSent to: ${result.success_count} of ${result.total_selected} cases\nBulk Reply ID: ${result.bulk_reply_id}`);
+            closeBulkReplyModal();
+            location.reload();
+        } else {
+            alert('Error sending bulk reply: ' + (result.error || 'Unknown error'));
+        }
+    })
+    .catch(err => alert('Error: ' + err));
+}
+
+// Close modals when clicking outside
+window.onclick = function(event) {
+    const invModal = document.getElementById('createInvModal');
+    const bulkModal = document.getElementById('bulkReplyModal');
+    const assignModal = document.getElementById('assignModal');
+    if (event.target == invModal) closeCreateInvModal();
+    if (event.target == bulkModal) closeBulkReplyModal();
+    if (event.target == assignModal) closeAssignModal();
+}
+
+function showAssignModal() {
+    document.getElementById('assignModal').classList.add('active');
+    document.getElementById('assignModal').style.display = 'block';
+    loadUsersForAssignment();
+}
+function closeAssignModal() {
+    document.getElementById('assignModal').style.display = 'none';
+}
+function loadUsersForAssignment() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('assignUser');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                const selected = '{{ incident.assigned_to }}' === user.username ? ' selected' : '';
+                select.innerHTML += `<option value="${user.username}"${selected}>${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+function changeAssignment() {
+    const username = document.getElementById('assignUser').value;
+    
+    fetch('/api/inc/{{ incident.inc_number }}/assign', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: username || null, actor: 'Manual'})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('assignedUserDisplay').textContent = data.assigned_user_name || 'Unassigned';
+            closeAssignModal();
+            alert('Assignment updated successfully!');
+            // Reload to show timeline entry
+            setTimeout(() => location.reload(), 1000);
+        }
+    })
+    .catch(err => {
+        alert('Error updating assignment');
+        console.error(err);
+    });
+}
+
+// ========== Email Composer in Create INV ==========
+
+let emailTemplatesCache = null;
+let tinyMCEInitialized = false;
+
+// Toggle email composer section visibility
+function toggleEmailComposerSection() {
+    const checkbox = document.getElementById('send_initial_email_checkbox');
+    const emailSection = document.getElementById('create_inv_email_section');
+    const createOnlyBtn = document.getElementById('create_inv_only_btn');
+    const createAndSendBtn = document.getElementById('create_inv_and_send_btn');
+    
+    if (checkbox.checked) {
+        // Show email section
+        emailSection.style.display = 'block';
+        
+        // Toggle buttons
+        createOnlyBtn.style.display = 'none';
+        createAndSendBtn.style.display = 'inline-block';
+        
+        // Auto-fill To field from provider contact
+        const providerContact = document.getElementById('inv_provider_contact').value;
+        document.getElementById('create_inv_email_to').value = providerContact;
+        
+        // Load email templates if not already loaded
+        if (!emailTemplatesCache) {
+            loadEmailTemplatesForComposer();
+        }
+        
+        // TinyMCE disabled - using plain textarea instead
+        // Issue: CDN with no-api-key doesn't work properly
+        tinyMCEInitialized = false; // Keep this false
+        
+        /* COMMENTED OUT - TinyMCE initialization
+        // Initialize TinyMCE for email body (only once)
+        if (!tinyMCEInitialized) {
+            setTimeout(() => {
+                tinymce.init({
+                    selector: '#create_inv_email_body',
+                    height: 300,
+                    menubar: false,
+                    plugins: 'lists link code',
+                    toolbar: 'undo redo | formatselect | bold italic | alignleft aligncenter alignright | bullist numlist | link | code',
+                    branding: false,
+                    statusbar: false
+                });
+                tinyMCEInitialized = true;
+            }, 100);
+        }
+        */ // END COMMENTED OUT
+    } else {
+        // Hide email section
+        emailSection.style.display = 'none';
+        
+        // Toggle buttons
+        createOnlyBtn.style.display = 'inline-block';
+        createAndSendBtn.style.display = 'none';
+    }
+}
+
+// Load email templates for the composer
+function loadEmailTemplatesForComposer() {
+    fetch('/api/inv/templates')
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                emailTemplatesCache = data.templates;
+                const select = document.getElementById('create_inv_email_template');
+                select.innerHTML = '<option value="">-- Select email template --</option>';
+                data.templates.forEach(tmpl => {
+                    select.innerHTML += `<option value="${tmpl.id}">${tmpl.name}</option>`;
+                });
+            }
+        })
+        .catch(err => {
+            console.error('Error loading email templates:', err);
+        });
+}
+
+// Load selected email template and populate fields
+function loadEmailTemplateForCreate() {
+    const templateId = document.getElementById('create_inv_email_template').value;
+    if (!templateId) return;
+    
+    const template = emailTemplatesCache.find(t => t.id == templateId);
+    if (!template) return;
+    
+    // Get INV form data for variable substitution
+    const variables = {
+        'inv_number': 'INV-' + new Date().getFullYear() + '-XXXXX', // Placeholder
+        'title': document.getElementById('inv_title').value,
+        'provider_name': document.getElementById('inv_provider_name').value,
+        'provider_contact': document.getElementById('inv_provider_contact').value,
+        'target_asset': document.getElementById('inv_target_asset').value,
+        'incident_date': new Date().toISOString().split('T')[0],
+        'incident_type': 'Security Incident',
+        'incident_number': '{{ incident.inc_number }}',
+        'incident_title': '{{ incident.title }}',
+        'csirt_name': 'CSIRT Team',
+        'csirt_email': 'csirt@company.com'
+    };
+    
+    // Substitute variables in subject
+    let subject = template.subject_template || '';
+    {% raw %}
+    Object.keys(variables).forEach(key => {
+        const regex = new RegExp('{{\\s*' + key + '\\s*}}', 'g');
+        subject = subject.replace(regex, variables[key] || '');
+    });
+    {% endraw %}
+    
+    // Substitute variables in body
+    let body = template.body_template || '';
+    {% raw %}
+    Object.keys(variables).forEach(key => {
+        const regex = new RegExp('{{\\s*' + key + '\\s*}}', 'g');
+        body = body.replace(regex, variables[key] || '');
+    });
+    {% endraw %}
+    
+    // Update fields
+    document.getElementById('create_inv_email_subject').value = subject;
+    
+    // Set body in TinyMCE if initialized, otherwise in textarea
+    if (tinyMCEInitialized && tinymce.get('create_inv_email_body')) {
+        tinymce.get('create_inv_email_body').setContent(body.replace(/\n/g, '<br>'));
+    } else {
+        document.getElementById('create_inv_email_body').value = body;
+    }
+    
+    showToast('✅ Template loaded successfully', 'success', 3000);
+}
+
+// Update email To field when provider contact changes
+document.addEventListener('DOMContentLoaded', function() {
+    const providerContactField = document.getElementById('inv_provider_contact');
+    if (providerContactField) {
+        providerContactField.addEventListener('input', function() {
+            const checkbox = document.getElementById('send_initial_email_checkbox');
+            if (checkbox && checkbox.checked) {
+                document.getElementById('create_inv_email_to').value = this.value;
+            }
+        });
+    }
+});
+
+// Combined create INV with email function
+async function createInvWithEmail(event) {
+    event.preventDefault();
+    
+    // Validate INV fields first
+    const actionType = document.getElementById('inv_action_type').value;
+    const title = document.getElementById('inv_title').value;
+    const targetAsset = document.getElementById('inv_target_asset').value;
+    const providerName = document.getElementById('inv_provider_name').value;
+    const providerContact = document.getElementById('inv_provider_contact').value;
+    const description = document.getElementById('inv_description').value;
+    
+    if (!actionType || !title || !targetAsset || !providerName || !providerContact) {
+        alert('Please fill in all required INV fields');
+        return;
+    }
+    
+    // Validate email fields
+    const emailTo = document.getElementById('create_inv_email_to').value;
+    const emailSubject = document.getElementById('create_inv_email_subject').value;
+    let emailBody = '';
+    
+    if (tinyMCEInitialized && tinymce.get('create_inv_email_body')) {
+        emailBody = tinymce.get('create_inv_email_body').getContent();
+    } else {
+        emailBody = document.getElementById('create_inv_email_body').value;
+    }
+    
+    if (!emailTo || !emailSubject || !emailBody) {
+        alert('Please fill in all email fields (To, Subject, Body)');
+        return;
+    }
+    
+    // Step 1: Create INV investigation
+    try {
+        const invData = {
+            action_type: actionType,
+            title: title,
+            target_asset: targetAsset,
+            provider_name: providerName,
+            provider_contact: providerContact,
+            assigned_to: document.getElementById('inv_assign_to').value || null,
+            description: description,
+            analyst: 'current_user' // Will be replaced by backend
+        };
+        
+        const createResponse = await fetch('/api/inc/{{ incident.inc_number }}/create-inv', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(invData)
+        });
+        
+        if (!createResponse.ok) {
+            throw new Error('Failed to create investigation');
+        }
+        
+        const createResult = await createResponse.json();
+        const invNumber = createResult.inv_number;
+        
+        showToast(`✅ Investigation ${invNumber} created successfully`, 'success', 3000);
+        
+        // 🔧 FIX: Replace placeholder INV number with actual number in email subject
+        const finalEmailSubject = emailSubject.replace(/INV-\d{4}-XXXXX/g, invNumber);
+        
+        // Step 2: Send initial email
+        const emailData = {
+            direction: 'outbound',
+            sender_email: 'csirt@company.com',
+            recipient_email: emailTo,
+            cc_emails: document.getElementById('create_inv_email_cc').value,
+            subject: finalEmailSubject,
+            body: emailBody.replace(/<[^>]*>/g, ''), // Strip HTML for plain text
+            html_body: emailBody
+            // created_by is optional - backend will handle if not provided
+        };
+        
+        const emailResponse = await fetch(`/api/inv/${invNumber}/messages`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(emailData)
+        });
+        
+        if (emailResponse.ok) {
+            showToast('✅ Initial email sent successfully', 'success', 3000);
+        } else {
+            showToast('⚠️ Investigation created but email failed to send', 'warning', 5000);
+        }
+        
+        // Step 3: Redirect to the new INV page
+        closeCreateInvModal();
+        showToast(`✅ Redirecting to ${invNumber}...`, 'success', 2000);
+        setTimeout(() => {
+            window.location.href = `/inv/${invNumber}`;
+        }, 2000);
+        
+    } catch (error) {
+        console.error('Error creating investigation:', error);
+        alert('Error creating investigation. Please try again.');
+    }
+}
+
+// v1.7.6: Update incident status (open/resolved)
+// v1.7.6.3: Enhanced with auto-close CIM notifications
+async function updateIncStatus(incNumber, newStatus) {
+    if (!confirm(`Are you sure you want to mark this incident as ${newStatus}?`)) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/inc/${incNumber}/status`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                status: newStatus === 'resolved' ? 'resolved' : 'active',
+                simple_status: newStatus
+            })
+        });
+        
+        if (!response.ok) {
+            throw new Error('Failed to update status');
+        }
+        
+        const result = await response.json();
+        
+        // Build success message
+        let message = `✅ Incident status updated to: ${newStatus.toUpperCase()}`;
+        
+        // v1.7.6.3: Add info about auto-closed CIM cases
+        if (result.auto_closed_cim && result.auto_closed_cim.count > 0) {
+            message += `\n\n📋 Auto-closed ${result.auto_closed_cim.count} linked CIM case(s)`;
+            
+            // Show which cases were closed
+            if (result.auto_closed_cim.cases && result.auto_closed_cim.cases.length > 0) {
+                message += `:\n${result.auto_closed_cim.cases.join(', ')}`;
+            }
+        }
+        
+        // Show errors if any
+        if (result.auto_closed_cim && result.auto_closed_cim.errors && result.auto_closed_cim.errors.length > 0) {
+            console.warn('Errors during auto-close:', result.auto_closed_cim.errors);
+            message += `\n\n⚠️ Some CIM cases could not be closed. Check console for details.`;
+        }
+        
+        // Show extended message with alert for visibility
+        alert(message);
+        
+        // Also show toast for modern UX
+        showToast(message.split('\n')[0], 'success', 4000);
+        
+        // Reload page to show updated status
+        setTimeout(() => {
+            location.reload();
+        }, 2000);
+        
+    } catch (error) {
+        console.error('Error updating status:', error);
+        alert('Error updating status. Please try again.');
+    }
+}
+
+</script>
+{% endblock %}

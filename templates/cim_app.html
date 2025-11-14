@@ -1,0 +1,2618 @@
+{% extends "base.html" %}
+
+{% block title %}CIM - Case Management{% endblock %}
+
+{% block header %}
+<div class="header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+    <h1>📋 CIM - Case Management</h1>
+    <div class="subtitle">Internal Reporter Communication & Case Tracking</div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.modal { 
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;
+}
+.modal.active { display: flex; }
+.modal-content { background: white; padding: 30px; border-radius: 8px; max-width: 600px; width: 90%; }
+input, textarea, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-family: inherit; margin-bottom: 15px; }
+
+/* v1.4: Action buttons styling */
+.action-btn {
+    padding: 6px 16px;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-width: 70px;
+}
+.action-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+.action-btn:active { transform: translateY(0); }
+.action-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-take { background: #5a9fd4; color: white; }
+.btn-take:hover { background: #4a8fc4; }
+
+.btn-reject { background: #ff6b6b; color: white; }
+.btn-reject:hover { background: #ee5a5a; }
+
+.btn-steal { background: #5a9fd4; color: white; }
+.btn-steal:hover { background: #4a8fc4; }
+
+.owner-cell { font-weight: 600; color: #555; }
+.owner-cell.nobody { color: #999; font-style: italic; }
+
+/* Loading spinner */
+.spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #667eea;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 5px;
+}
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Toast notification */
+.toast {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    background: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    min-width: 250px;
+}
+.toast.show { display: flex; animation: slideIn 0.3s ease; }
+.toast.success { border-left: 4px solid #51cf66; }
+.toast.error { border-left: 4px solid #ff6b6b; }
+@keyframes slideIn {
+    from { transform: translateX(400px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+/* Filter checkbox */
+.filter-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    margin-bottom: 15px;
+}
+.filter-container input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+.filter-container label {
+    margin: 0;
+    cursor: pointer;
+    user-select: none;
+}
+
+/* v1.5: Bulk selection controls */
+.bulk-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+.bulk-controls .control-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #444;
+}
+.bulk-controls .control-item input[type="checkbox"] {
+    margin: 0;
+    width: auto;
+}
+.bulk-selection-count {
+    font-weight: 600;
+    color: #1976d2;
+    display: none;
+}
+
+.bulk-checkbox-column,
+.bulk-checkbox-cell {
+    width: 42px;
+    text-align: center;
+    display: none;
+}
+.case-checkbox {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    display: none;
+}
+
+body.bulk-mode-active .bulk-checkbox-column,
+body.bulk-mode-active .bulk-checkbox-cell {
+    display: table-cell;
+}
+body.bulk-mode-active .case-checkbox {
+    display: inline-flex;
+}
+body.bulk-mode-active .bulk-selection-count {
+    display: inline-flex;
+}
+
+.bulk-row-selected {
+    background-color: #e3f2fd !important;
+}
+
+.expand-column {
+    width: 36px;
+    text-align: center;
+}
+.expand-cell {
+    width: 36px;
+    text-align: center;
+}
+.expand-toggle {
+    border: none;
+    background: transparent;
+    font-size: 18px;
+    cursor: pointer;
+    color: #4f5d75;
+    transition: transform 0.2s ease;
+}
+.expand-toggle:focus {
+    outline: 2px solid #667eea;
+    outline-offset: 2px;
+}
+.expand-toggle[aria-expanded="true"] {
+    transform: rotate(90deg);
+}
+
+.case-expansion-row {
+    display: none;
+    background: #f9fbff;
+}
+.case-expansion-row.active {
+    display: table-row;
+}
+.case-expansion-cell {
+    padding: 0 24px 24px 60px;
+    background: #f9fbff;
+}
+.case-expansion-content {
+    border-left: 3px solid #667eea;
+    padding-left: 18px;
+    margin-top: 12px;
+}
+.expansion-loading,
+.expansion-error,
+.expansion-empty {
+    font-size: 14px;
+    color: #4f5d75;
+    padding: 12px 0;
+}
+.expansion-error { color: #d64545; }
+
+.expand-column {
+    width: 36px;
+    text-align: center;
+}
+.expand-cell {
+    width: 36px;
+    text-align: center;
+}
+.expand-toggle {
+    border: none;
+    background: transparent;
+    font-size: 18px;
+    cursor: pointer;
+    color: #4f5d75;
+    transition: transform 0.2s ease;
+}
+.expand-toggle:focus {
+    outline: 2px solid #667eea;
+    outline-offset: 2px;
+}
+.expand-toggle[aria-expanded="true"] {
+    transform: rotate(90deg);
+}
+
+.case-expansion-row {
+    display: none;
+    background: #f9fbff;
+}
+.case-expansion-row.active {
+    display: table-row;
+}
+.case-expansion-cell {
+    padding: 0 24px 24px 60px;
+    background: #f9fbff;
+}
+.case-expansion-content {
+    border-left: 3px solid #667eea;
+    padding-left: 18px;
+    margin-top: 12px;
+}
+.expansion-loading,
+.expansion-error,
+.expansion-empty {
+    font-size: 14px;
+    color: #4f5d75;
+    padding: 12px 0;
+}
+.expansion-error { color: #d64545; }
+
+.event-card {
+    background: #ffffff;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    padding: 16px;
+    margin-bottom: 14px;
+    border: 1px solid rgba(102, 126, 234, 0.12);
+}
+.event-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+.event-direction {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.event-direction.inbound { color: #1b806a; }
+.event-direction.outbound { color: #2563eb; }
+.event-direction.internal { color: #8b5cf6; }
+.event-subject {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1f2933;
+}
+.event-meta {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-size: 12px;
+    color: #6c7a89;
+}
+.event-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+.event-status-badge.status-unassigned { background: #fff4e6; color: #b25e09; }
+.event-status-badge.status-working { background: #e0f2ff; color: #1d4ed8; }
+.event-status-badge.status-completed { background: #e6f4ea; color: #2f8f53; }
+
+.event-body {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #364152;
+    white-space: pre-wrap;
+}
+.event-footer {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #52606d;
+}
+.event-actions {
+    display: flex;
+    gap: 8px;
+}
+.event-actions button {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid #d0d5dd;
+    background: #f8fafc;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+.event-actions button:hover:not(:disabled) {
+    background: #e3f2fd;
+}
+.event-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+.bulk-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    font-size: 11px;
+    border-radius: 999px;
+    background: #ede9fe;
+    color: #5b21b6;
+}
+
+#bulkActionBar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 24px;
+    background: #ffffff;
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    padding: 16px 20px;
+    display: none;
+    align-items: center;
+    gap: 18px;
+    z-index: 1800;
+    min-width: 480px;
+}
+#bulkActionBar.active {
+    display: flex;
+}
+.bulk-action-summary {
+    font-weight: 600;
+    color: #1f2933;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.bulk-action-buttons {
+    display: flex;
+    gap: 10px;
+    flex: 1;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+.bulk-action-button {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    background: #667eea;
+    color: white;
+}
+.bulk-action-button.secondary {
+    background: #f1f3f5;
+    color: #1f2933;
+}
+.bulk-action-button.danger {
+    background: #ff6b6b;
+}
+.bulk-action-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+}
+.bulk-action-button:not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(102, 126, 234, 0.35);
+}
+.bulk-action-dismiss {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 18px;
+    color: #6c7a89;
+}
+
+.bulk-modal-section {
+    margin-bottom: 16px;
+}
+.bulk-modal-section h3 {
+    margin: 0 0 10px;
+    font-size: 16px;
+    color: #1f2933;
+}
+.bulk-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: #e3f2fd;
+    border-radius: 999px;
+    font-size: 12px;
+    color: #1f4f8a;
+    font-weight: 600;
+}
+
+.inc-list-select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 4px;
+    border: 1px solid #d0d5dd;
+    font-family: inherit;
+}
+
+.field-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.field-row .field {
+    flex: 1;
+    min-width: 160px;
+}
+
+/* =============================================================================
+   v1.7.5: Enhanced State + Substatus Badges
+   ============================================================================= */
+
+/* Base badge component */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-transform: uppercase;
+}
+
+/* Main Status Badges (v1.7.5 spec: only new, open, closed, hidden) */
+.badge-new {
+    background: #e0e7ff;
+    color: #3730a3;
+}
+
+.badge-open {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
+.badge-closed {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.badge-hidden {
+    background: #f3f4f6;
+    color: #6b7280;
+    text-decoration: line-through;
+}
+
+.badge-unknown {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+/* Legacy badge classes for substatus (deprecated - do not use as main status) */
+.badge-open-in-progress {
+    background: transparent;
+    color: #64748b;
+    border: none;
+    position: relative;
+    padding-left: 16px;
+    padding-right: 8px;
+    font-weight: 500;
+}
+
+/* Small blue indicator light for in progress */
+.badge-open-in-progress::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3b82f6;
+    box-shadow: 0 0 4px rgba(59, 130, 246, 0.6);
+}
+
+.badge-open-awaiting-reporter {
+    background: transparent;
+    color: #64748b;
+    border: none;
+    position: relative;
+    padding-left: 16px;
+    padding-right: 8px;
+    font-weight: 500;
+}
+
+/* Small green indicator light for awaiting reporter */
+.badge-open-awaiting-reporter::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 4px rgba(34, 197, 94, 0.6);
+}
+
+.badge-open-awaiting-reporter-overdue {
+    background: transparent;
+    color: #64748b;
+    border: none;
+    position: relative;
+    padding-left: 16px;
+    padding-right: 8px;
+    font-weight: 500;
+}
+
+/* Small yellow indicator light for overdue */
+.badge-open-awaiting-reporter-overdue::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 4px rgba(245, 158, 11, 0.6);
+}
+
+.badge-open-awaiting-analyst {
+    background: transparent;
+    color: #64748b;
+    border: none;
+    position: relative;
+    padding-left: 16px;
+    padding-right: 8px;
+    font-weight: 500;
+}
+
+/* Small red indicator light for awaiting analyst */
+.badge-open-awaiting-analyst::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 4px rgba(239, 68, 68, 0.6);
+}
+
+.badge-resolved {
+    background: #dcedc8;
+    color: #33691e;
+}
+
+.status-substatus-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 11px;
+    color: #64748b;
+}
+
+.status-led {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #cbd5f5;
+    flex-shrink: 0;
+}
+
+.status-led.led-in-progress { background: #3b82f6; }
+.status-led.led-awaiting-reporter { background: #f59e0b; }
+.status-led.led-awaiting-analyst { background: #ec4899; }
+.status-led.led-default { background: #cbd5f5; }
+
+/* =============================================================================
+   v1.7.5: Manual Substatus Change Buttons
+   ============================================================================= */
+
+.substatus-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 6px;
+}
+
+.substatus-btn {
+    padding: 6px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: white;
+}
+
+.substatus-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.substatus-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.substatus-btn-in-progress {
+    border-color: #0d47a1;
+    color: #0d47a1;
+}
+
+.substatus-btn-in-progress:hover:not(:disabled) {
+    background: #bbdefb;
+}
+
+.substatus-btn-awaiting-reporter {
+    border-color: #1b5e20;
+    color: #1b5e20;
+}
+
+.substatus-btn-awaiting-reporter:hover:not(:disabled) {
+    background: #c8e6c9;
+}
+
+.substatus-btn-awaiting-analyst {
+    border-color: #b71c1c;
+    color: #b71c1c;
+}
+
+.substatus-btn-awaiting-analyst:hover:not(:disabled) {
+    background: #ffcdd2;
+}
+
+/* =============================================================================
+   v1.7.5: Button Utility Classes
+   ============================================================================= */
+
+.btn {
+    display: inline-block;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: center;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: white;
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn-sm {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.btn-primary {
+    background: #0066cc;
+    color: white;
+    border-color: #0066cc;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background: #0052a3;
+}
+
+.btn-outline-primary {
+    background: transparent;
+    color: #0066cc;
+    border-color: #0066cc;
+}
+
+.btn-outline-primary:hover:not(:disabled) {
+    background: #e3f2fd;
+}
+
+.btn-success {
+    background: #28a745;
+    color: white;
+    border-color: #28a745;
+}
+
+.btn-success:hover:not(:disabled) {
+    background: #218838;
+}
+
+.btn-outline-success {
+    background: transparent;
+    color: #28a745;
+    border-color: #28a745;
+}
+
+.btn-outline-success:hover:not(:disabled) {
+    background: #d4edda;
+}
+
+.btn-danger {
+    background: #dc3545;
+    color: white;
+    border-color: #dc3545;
+}
+
+.btn-danger:hover:not(:disabled) {
+    background: #c82333;
+}
+
+.btn-outline-danger {
+    background: transparent;
+    color: #dc3545;
+    border-color: #dc3545;
+}
+
+.btn-outline-danger:hover:not(:disabled) {
+    background: #f8d7da;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px;">
+    <div>
+        <div class="card">
+            <h2 style="color: #667eea;">Statistics</h2>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 15px;">
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea;">
+                    <div id="stat-open-cases" style="font-size: 28px; font-weight: bold; color: #667eea;">{{ stats.open_cases }}</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Open Cases</div>
+                </div>
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea;">
+                    <div id="stat-awaiting-response" style="font-size: 28px; font-weight: bold; color: #667eea;">{{ stats.awaiting_response }}</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Awaiting Response</div>
+                </div>
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea;">
+                    <div id="stat-this-month" style="font-size: 28px; font-weight: bold; color: #667eea;">{{ stats.this_month }}</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">This Month</div>
+                </div>
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea;">
+                    <div id="stat-total-cases" style="font-size: 28px; font-weight: bold; color: #667eea;">{{ stats.total_cases }}</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Total Cases</div>
+                </div>
+            </div>
+            <div style="margin-top: 20px;">
+                <button class="btn btn-primary" style="width: 100%;" onclick="showNewCaseModal()">➕ Create New Case</button>
+            </div>
+        </div>
+    </div>
+    
+    <div>
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="color: #667eea; margin: 0;">Active Cases</h2>
+                <div style="font-size: 13px; color: #666;">
+                    Showing {{ stats.showing_count }} of {{ stats.total_cases }} cases
+                </div>
+            </div>
+            
+            <!-- v1.5: Filters & Bulk Controls -->
+            <div class="bulk-controls">
+                <div class="control-item">
+                    <input type="checkbox" id="hideTakenFilter" 
+                           {% if stats.hide_taken %}checked{% endif %}
+                           onchange="toggleHideTaken(this.checked)">
+                    <label for="hideTakenFilter">Hide Taken Cases</label>
+                </div>
+                <div class="control-item">
+                    <input type="checkbox" id="bulkModeToggle"
+                           {% if request.args.get('bulk_mode', 'false').lower() == 'true' %}checked{% endif %}>
+                    <label for="bulkModeToggle">Enable Bulk Actions</label>
+                </div>
+                <div class="bulk-selection-count" id="bulkSelectionCount">0 selected</div>
+            </div>
+            
+            <div style="max-height: 600px; overflow-y: auto;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead style="position: sticky; top: 0; background: white; border-bottom: 2px solid #eee;">
+                        <tr style="text-align: left;">
+                            <th class="expand-column" style="padding: 12px 8px;"></th>
+                            <th class="bulk-checkbox-column" style="padding: 12px 8px;">
+                                <input type="checkbox" id="selectAllCases" class="case-checkbox">
+                            </th>
+                            <th style="padding: 12px 8px; font-size: 13px; color: #666;">Case</th>
+                            <th style="padding: 12px 8px; font-size: 13px; color: #666;">Status / Substatus</th>
+                            <th style="padding: 12px 8px; font-size: 13px; color: #666;">Owner</th>
+                            <th style="padding: 12px 8px; font-size: 13px; color: #666; text-align: center;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for case in cases %}
+                        <tr style="border-bottom: 1px solid #eee;" 
+                            id="case-row-{{ case.cim_number }}" 
+                            data-case="{{ case.cim_number }}"
+                            data-status="{{ case.status }}"
+                            data-substatus="{{ case.substatus or '' }}"
+                            data-status-changed-at="{{ case.status_changed_at.isoformat() if case.status_changed_at else '' }}"
+                            data-substatus-changed-at="{{ case.substatus_changed_at.isoformat() if case.substatus_changed_at else '' }}"
+                            data-status-changed-by="{{ case.status_changed_by or '' }}">
+                            <td class="expand-cell">
+                                <button type="button"
+                                        class="expand-toggle"
+                                        aria-expanded="false"
+                                        aria-controls="case-expansion-{{ case.cim_number }}"
+                                        data-case="{{ case.cim_number }}"
+                                        onclick="handleExpandClick(event, '{{ case.cim_number }}')">
+                                    ▶
+                                </button>
+                            </td>
+                            <td class="bulk-checkbox-cell">
+                                <input type="checkbox"
+                                       class="case-checkbox"
+                                       data-case="{{ case.cim_number }}">
+                            </td>
+                            <td style="padding: 15px 8px;">
+                                <div style="cursor: pointer;" onclick="location.href='/cim/{{ case.cim_number }}'">
+                                    <div style="font-weight: 600; color: #667eea; margin-bottom: 5px;">{{ case.cim_number }}</div>
+                                    <div style="font-size: 14px; margin-bottom: 5px;">{{ case.subject }}</div>
+                                    <div style="font-size: 12px; color: #666;">
+                                        👤 {{ case.reporter_name or case.reporter_email }} • 
+                                        ⏱️ {{ case.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                        <span id="linked-inc-{{ case.cim_number }}">
+                                            {% if case.linked_inc %} • 🔗 {{ case.linked_inc }}{% endif %}
+                                        </span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="padding: 15px 8px;" id="status-cell-{{ case.cim_number }}">
+                                {# v1.8.0: Use new status badge component #}
+                                {% include "components/status_badge.html" %}
+                            </td>
+                            <td style="padding: 15px 8px;">
+                                <span class="owner-cell {% if not case.owner_name %}nobody{% endif %}" id="owner-{{ case.cim_number }}">
+                                    {{ case.owner_name or 'nobody' }}
+                                </span>
+                            </td>
+                            <td style="padding: 15px 8px; text-align: center;">
+                                <div id="action-{{ case.cim_number }}">
+                                    {% if not case.assigned_to %}
+                                        <!-- Case is unassigned: Show Take button -->
+                                        <button class="action-btn btn-take" 
+                                                onclick="takeCase('{{ case.cim_number }}')">
+                                            Take
+                                        </button>
+                                    {% elif case.assigned_to == session.get('username') %}
+                                        <!-- Current user owns the case: Show Reject button -->
+                                        <button class="action-btn btn-reject" 
+                                                onclick="rejectCase('{{ case.cim_number }}')">
+                                            Reject
+                                        </button>
+                                    {% else %}
+                                        <!-- Another user owns the case: Show Steal button -->
+                                        <button class="action-btn btn-steal" 
+                                                onclick="stealCase('{{ case.cim_number }}')">
+                                            Steal
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="case-expansion-row" id="case-expansion-{{ case.cim_number }}">
+                            <td class="case-expansion-cell" colspan="6">
+                                <div class="case-expansion-content" id="case-expansion-content-{{ case.cim_number }}">
+                                    <div class="expansion-empty">Select to view the latest correspondence.</div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Action Bar -->
+<div id="bulkActionBar">
+    <div class="bulk-action-summary">
+        <span id="bulkBarSelection">0 cases selected</span>
+    </div>
+    <div class="bulk-action-buttons">
+        <button class="bulk-action-button" id="bulkTakeButton" onclick="performBulkTake()">Take</button>
+        <button class="bulk-action-button" id="bulkStealButton" onclick="performBulkSteal()">Steal</button>
+        <button class="bulk-action-button" id="bulkReplyButton" onclick="openBulkReplyModal()">Reply</button>
+        <button class="bulk-action-button" id="bulkEscalateButton" onclick="openBulkEscalateModal()">Escalate</button>
+        <button class="bulk-action-button secondary" onclick="clearBulkSelection()">Clear</button>
+    </div>
+    <button class="bulk-action-dismiss" onclick="clearBulkSelection()" aria-label="Dismiss bulk actions">✕</button>
+</div>
+
+<!-- Toast notification -->
+<div id="toast" class="toast">
+    <span id="toast-icon"></span>
+    <span id="toast-message"></span>
+</div>
+
+<!-- New Case Modal -->
+<div id="newCaseModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-bottom: 20px;">Create New CIM Case</h2>
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Reporter Email *</label>
+        <input type="email" id="reporterEmail" placeholder="reporter@company.com" required>
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Reporter Name</label>
+        <input type="text" id="reporterName" placeholder="John Smith">
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Subject *</label>
+        <input type="text" id="caseSubject" placeholder="Brief description of the incident" required>
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Initial Report</label>
+        <textarea id="initialReport" rows="4" placeholder="Detailed description..."></textarea>
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Priority</label>
+        <select id="casePriority">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+        </select>
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Assign To</label>
+        <select id="assignedTo">
+            <option value="">-- Unassigned --</option>
+        </select>
+        
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <button class="btn btn-primary" onclick="createCase()">Create Case</button>
+            <button class="btn btn-secondary" onclick="closeNewCaseModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Reply Modal -->
+<div id="bulkReplyModal" class="modal">
+    <div class="modal-content" style="max-width: 640px;">
+        <h2 style="margin-bottom: 16px;">Bulk Reply to Reporters</h2>
+        <div class="bulk-modal-section">
+            <span class="bulk-chip" id="bulkReplySelectionLabel">0 cases selected</span>
+        </div>
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Subject (optional)</label>
+        <input type="text" id="bulkReplySubject" placeholder="Re: Your security report">
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Message *</label>
+        <textarea id="bulkReplyBody" rows="6" placeholder="Thank you for your report. We are currently investigating..." required></textarea>
+        
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #444;">
+            <input type="checkbox" id="bulkReplyMarkAwaiting" checked style="width: auto;">
+            Mark cases as awaiting reporter
+        </label>
+        
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn btn-primary" id="bulkReplySubmitButton" onclick="submitBulkReply()">Send Reply</button>
+            <button class="btn btn-secondary" onclick="closeBulkReplyModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Escalate Modal -->
+<div id="bulkEscalateModal" class="modal">
+    <div class="modal-content" style="max-width: 720px;">
+        <h2 style="margin-bottom: 16px;">Bulk Escalate to Incident</h2>
+        <div class="bulk-modal-section">
+            <span class="bulk-chip" id="bulkEscalateSelectionLabel">0 cases selected</span>
+        </div>
+        <div class="bulk-modal-section">
+            <h3>Escalation Mode</h3>
+            <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px;">
+                <input type="radio" name="bulkEscalateMode" value="link_existing" checked onchange="toggleEscalateMode(this.value)">
+                Link to existing incident
+            </label>
+            <div id="bulkEscalateExistingFields" class="field">
+                <label style="font-size: 12px; font-weight: 600; color: #666;">Select Incident *</label>
+                <select id="bulkEscalateIncidentSelect" class="inc-list-select">
+                    <option value="">Loading incidents...</option>
+                </select>
+            </div>
+            <label style="display: flex; align-items: center; gap: 8px; margin: 12px 0 6px; font-size: 13px;">
+                <input type="radio" name="bulkEscalateMode" value="create_new" onchange="toggleEscalateMode(this.value)">
+                Create new incident
+            </label>
+            <div id="bulkEscalateNewFields" style="display: none;">
+                <div class="field-row">
+                    <div class="field">
+                        <label style="font-size: 12px; font-weight: 600; color: #666;">Incident Title *</label>
+                        <input type="text" id="bulkEscalateTitle" placeholder="Multiple phishing reports">
+                    </div>
+                    <div class="field">
+                        <label style="font-size: 12px; font-weight: 600; color: #666;">Incident Type</label>
+                        <input type="text" id="bulkEscalateType" value="phishing">
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label style="font-size: 12px; font-weight: 600; color: #666;">Severity</label>
+                        <select id="bulkEscalateSeverity">
+                            <option value="critical">Critical</option>
+                            <option value="high">High</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="low">Low</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label style="font-size: 12px; font-weight: 600; color: #666;">Priority</label>
+                        <select id="bulkEscalatePriority">
+                            <option value="p1">P1</option>
+                            <option value="p2">P2</option>
+                            <option value="p3" selected>P3</option>
+                            <option value="p4">P4</option>
+                        </select>
+                    </div>
+                </div>
+                <label style="font-size: 12px; font-weight: 600; color: #666;">Incident Description</label>
+                <textarea id="bulkEscalateDescription" rows="4" placeholder="Describe the incident or context for escalation..."></textarea>
+            </div>
+        </div>
+        
+        <div class="bulk-modal-section">
+            <h3>Escalation Details</h3>
+            <label style="font-size: 12px; font-weight: 600; color: #666;">Reason / Notes</label>
+            <textarea id="bulkEscalateReason" rows="3" placeholder="Provide context for the escalation...">Bulk escalation from CIM case list</textarea>
+        </div>
+        
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn btn-primary" id="bulkEscalateSubmitButton" onclick="submitBulkEscalate()">Escalate</button>
+            <button class="btn btn-secondary" onclick="closeBulkEscalateModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const currentUsername = '{{ session.get("username", "") }}';
+const BULK_MAX_SELECTION = 50;
+const initialBulkModeEnabled = {{ 'true' if request.args.get('bulk_mode', 'false').lower() == 'true' else 'false' }};
+const eventCache = new Map();
+let expandedCaseId = null;
+
+const bulkState = {
+    enabled: false,
+    selected: new Map(),
+    toggle: null,
+    selectAll: null,
+    actionBar: null,
+    selectionCountEl: null,
+    barSummaryEl: null,
+    checkboxes: [],
+    pending: false,
+    incidentsLoaded: false
+};
+
+document.addEventListener('DOMContentLoaded', initializeCimPage);
+
+function initializeCimPage() {
+    setupBulkSelection();
+    setupCaseExpansion();
+    updateAllStateBadges(); // v1.7.5: Initialize enhanced badges
+}
+
+// ==================== v1.5: Bulk Selection Functions ====================
+
+function setupBulkSelection() {
+    bulkState.toggle = document.getElementById('bulkModeToggle');
+    bulkState.selectAll = document.getElementById('selectAllCases');
+    bulkState.actionBar = document.getElementById('bulkActionBar');
+    bulkState.selectionCountEl = document.getElementById('bulkSelectionCount');
+    bulkState.barSummaryEl = document.getElementById('bulkBarSelection');
+    bulkState.checkboxes = Array.from(document.querySelectorAll('.case-checkbox')).filter(cb => cb.dataset.case);
+
+    bulkState.checkboxes.forEach(cb => {
+        cb.addEventListener('change', () => toggleCaseSelection(cb, cb.dataset.case));
+    });
+
+    if (bulkState.toggle) {
+        bulkState.toggle.addEventListener('change', event => toggleBulkMode(event.target.checked));
+    }
+
+    if (bulkState.selectAll) {
+        bulkState.selectAll.disabled = true;
+        bulkState.selectAll.addEventListener('change', event => toggleSelectAll(event.target.checked));
+    }
+
+    toggleBulkMode(Boolean(initialBulkModeEnabled), { skipUrlUpdate: true, skipClear: true });
+    clearBulkSelection();
+    updateBulkSelectionDisplay();
+}
+
+function setupCaseExpansion() {
+    syncExpansionColspan();
+}
+
+function toggleBulkMode(enabled, options = {}) {
+    const { skipUrlUpdate = false, skipClear = false } = options;
+    if (!bulkState.toggle) {
+        return;
+    }
+
+    bulkState.enabled = enabled;
+    if (bulkState.toggle.checked !== enabled) {
+        bulkState.toggle.checked = enabled;
+    }
+
+    document.body.classList.toggle('bulk-mode-active', enabled);
+
+    bulkState.checkboxes.forEach(cb => {
+        cb.disabled = !enabled;
+        if (!enabled && !skipClear) {
+            cb.checked = false;
+            setRowSelected(cb.dataset.case, false);
+        }
+    });
+
+    if (bulkState.selectAll) {
+        bulkState.selectAll.disabled = !enabled;
+        if (!enabled) {
+            bulkState.selectAll.checked = false;
+            bulkState.selectAll.indeterminate = false;
+        }
+    }
+
+    if (!enabled && !skipClear) {
+        bulkState.selected.clear();
+    }
+
+    updateBulkSelectionDisplay();
+    syncSelectAllState();
+    syncExpansionColspan();
+
+    if (!skipUrlUpdate) {
+        const url = new URL(window.location);
+        if (enabled) {
+            url.searchParams.set('bulk_mode', 'true');
+        } else {
+            url.searchParams.delete('bulk_mode');
+        }
+        window.history.replaceState({}, '', url);
+    }
+}
+
+function toggleCaseSelection(checkbox, caseNumber) {
+    if (!bulkState.enabled) {
+        checkbox.checked = false;
+        return;
+    }
+
+    if (checkbox.checked) {
+        if (!bulkState.selected.has(caseNumber) && bulkState.selected.size >= BULK_MAX_SELECTION) {
+            checkbox.checked = false;
+            showToast(`You can select up to ${BULK_MAX_SELECTION} cases at a time`, 'error');
+            updateBulkSelectionDisplay();
+            syncSelectAllState();
+            return;
+        }
+        bulkState.selected.set(caseNumber, true);
+        setRowSelected(caseNumber, true);
+    } else {
+        bulkState.selected.delete(caseNumber);
+        setRowSelected(caseNumber, false);
+    }
+
+    updateBulkSelectionDisplay();
+    syncSelectAllState();
+}
+
+function toggleSelectAll(checked) {
+    if (!bulkState.enabled) {
+        return;
+    }
+
+    let limitReached = false;
+    const selectable = bulkState.checkboxes.filter(isCheckboxSelectable);
+
+    if (!checked) {
+        selectable.forEach(cb => {
+            cb.checked = false;
+            bulkState.selected.delete(cb.dataset.case);
+            setRowSelected(cb.dataset.case, false);
+        });
+    } else {
+        selectable.forEach(cb => {
+            const caseNumber = cb.dataset.case;
+            if (bulkState.selected.has(caseNumber)) {
+                cb.checked = true;
+                setRowSelected(caseNumber, true);
+                return;
+            }
+            if (bulkState.selected.size >= BULK_MAX_SELECTION) {
+                cb.checked = false;
+                setRowSelected(caseNumber, false);
+                limitReached = true;
+                return;
+            }
+            cb.checked = true;
+            bulkState.selected.set(caseNumber, true);
+            setRowSelected(caseNumber, true);
+        });
+    }
+
+    if (limitReached) {
+        showToast(`Selection limited to ${BULK_MAX_SELECTION} cases`, 'error');
+    }
+
+    updateBulkSelectionDisplay();
+    syncSelectAllState();
+}
+
+function isCheckboxSelectable(checkbox) {
+    const row = checkbox.closest('tr');
+    return row && row.offsetParent !== null;
+}
+
+function syncSelectAllState() {
+    if (!bulkState.selectAll) {
+        return;
+    }
+    const selectable = bulkState.checkboxes.filter(isCheckboxSelectable);
+    if (!selectable.length) {
+        bulkState.selectAll.checked = false;
+        bulkState.selectAll.indeterminate = false;
+        return;
+    }
+    const selectedCount = selectable.filter(cb => cb.checked).length;
+    bulkState.selectAll.checked = selectedCount > 0 && selectedCount === selectable.length;
+    bulkState.selectAll.indeterminate = selectedCount > 0 && selectedCount < selectable.length;
+}
+
+function clearBulkSelection() {
+    bulkState.selected.clear();
+    bulkState.checkboxes.forEach(cb => {
+        cb.checked = false;
+        setRowSelected(cb.dataset.case, false);
+    });
+    if (bulkState.selectAll) {
+        bulkState.selectAll.checked = false;
+        bulkState.selectAll.indeterminate = false;
+    }
+    updateBulkSelectionDisplay();
+}
+
+function setRowSelected(caseNumber, selected) {
+    if (!caseNumber) return;
+    const row = document.getElementById(`case-row-${caseNumber}`);
+    if (row) {
+        row.classList.toggle('bulk-row-selected', selected);
+    }
+}
+
+function updateBulkSelectionDisplay() {
+    const count = bulkState.selected.size;
+    if (bulkState.selectionCountEl) {
+        bulkState.selectionCountEl.textContent = `${count} selected`;
+    }
+    if (bulkState.barSummaryEl) {
+        bulkState.barSummaryEl.textContent = `${count} case${count === 1 ? '' : 's'} selected`;
+    }
+
+    if (bulkState.actionBar) {
+        const shouldShow = bulkState.enabled && count > 0;
+        bulkState.actionBar.classList.toggle('active', shouldShow);
+    }
+
+    const disableActions = !bulkState.enabled || !currentUsername || bulkState.selected.size === 0 || bulkState.pending;
+    ['bulkTakeButton', 'bulkStealButton', 'bulkReplyButton', 'bulkEscalateButton'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) {
+            btn.disabled = disableActions;
+        }
+    });
+    const clearButton = document.querySelector('#bulkActionBar .bulk-action-button.secondary');
+    if (clearButton) {
+        clearButton.disabled = bulkState.pending;
+    }
+    const dismissButton = document.querySelector('#bulkActionBar .bulk-action-dismiss');
+    if (dismissButton) {
+        dismissButton.disabled = bulkState.pending;
+    }
+}
+
+function handleExpandClick(event, cimNumber) {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleCaseExpansion(cimNumber);
+}
+
+function toggleCaseExpansion(cimNumber) {
+    if (expandedCaseId === cimNumber) {
+        collapseCase(cimNumber);
+        return;
+    }
+    if (expandedCaseId) {
+        collapseCase(expandedCaseId);
+    }
+    expandCase(cimNumber);
+}
+
+function expandCase(cimNumber) {
+    const row = document.getElementById(`case-expansion-${cimNumber}`);
+    const button = document.querySelector(`.expand-toggle[data-case="${cimNumber}"]`);
+    const container = document.getElementById(`case-expansion-content-${cimNumber}`);
+    if (!row || !button || !container) return;
+
+    expandedCaseId = cimNumber;
+    row.classList.add('active');
+    button.setAttribute('aria-expanded', 'true');
+    button.textContent = '▼';
+    container.innerHTML = '<div class="expansion-loading">Loading events...</div>';
+
+    fetchCaseEvents(cimNumber)
+        .then(data => {
+            renderCaseEvents(cimNumber, data.events || []);
+        })
+        .catch(error => {
+            container.innerHTML = `<div class="expansion-error">${escapeHtml(error.message || 'Failed to load events')}</div>`;
+        });
+}
+
+function collapseCase(cimNumber) {
+    const row = document.getElementById(`case-expansion-${cimNumber}`);
+    const button = document.querySelector(`.expand-toggle[data-case="${cimNumber}"]`);
+    if (row) {
+        row.classList.remove('active');
+    }
+    if (button) {
+        button.setAttribute('aria-expanded', 'false');
+        button.textContent = '▶';
+    }
+    if (expandedCaseId === cimNumber) {
+        expandedCaseId = null;
+    }
+}
+
+function fetchCaseEvents(cimNumber, options = {}) {
+    const { force = false } = options;
+    if (!force && eventCache.has(cimNumber)) {
+        return Promise.resolve(eventCache.get(cimNumber));
+    }
+    return fetch(`/api/cim/cases/${cimNumber}/events`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Unable to load events');
+            }
+            return response.json();
+        })
+        .then(data => {
+            eventCache.set(cimNumber, data);
+            return data;
+        });
+}
+
+function refreshCaseEvents(cimNumber) {
+    fetchCaseEvents(cimNumber, { force: true })
+        .then(data => {
+            if (expandedCaseId === cimNumber) {
+                renderCaseEvents(cimNumber, data.events || []);
+            }
+        })
+        .catch(error => {
+            const container = document.getElementById(`case-expansion-content-${cimNumber}`);
+            if (container) {
+                container.innerHTML = `<div class="expansion-error">${escapeHtml(error.message || 'Failed to refresh events')}</div>`;
+            }
+        });
+}
+
+function renderCaseEvents(cimNumber, events) {
+    const container = document.getElementById(`case-expansion-content-${cimNumber}`);
+    if (!container) {
+        return;
+    }
+
+    if (!events.length) {
+        container.innerHTML = '<div class="expansion-empty">No correspondence available yet.</div>';
+        return;
+    }
+
+    // v1.7.5: Get case status from table row to determine if substatus buttons should show
+    const caseRow = document.getElementById(`case-row-${cimNumber}`);
+    const caseStatus = caseRow ? caseRow.dataset.status : null;
+    const currentSubstatus = caseRow ? caseRow.dataset.substatus : null;
+    
+    // Build substatus buttons section if case is OPEN
+    let substatusHtml = '';
+    if (caseStatus === 'open') {
+        substatusHtml = `
+            <div class="substatus-actions" style="padding: 12px; margin-bottom: 16px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #0066cc;">
+                <div style="font-size: 13px; font-weight: 600; color: #444; margin-bottom: 8px;">
+                    🎯 Quick Substatus Change
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn btn-sm ${currentSubstatus === 'in_progress' ? 'btn-primary' : 'btn-outline-primary'}" 
+                            onclick="changeSubstatus('${cimNumber}', 'in_progress')"
+                            ${currentSubstatus === 'in_progress' ? 'disabled' : ''}>
+                        📂 In Progress
+                    </button>
+                    <button class="btn btn-sm ${currentSubstatus === 'awaiting_reporter' ? 'btn-success' : 'btn-outline-success'}" 
+                            onclick="changeSubstatus('${cimNumber}', 'awaiting_reporter')"
+                            ${currentSubstatus === 'awaiting_reporter' ? 'disabled' : ''}>
+                        ✉️ Awaiting Reporter
+                    </button>
+                    <button class="btn btn-sm ${currentSubstatus === 'awaiting_analyst' ? 'btn-danger' : 'btn-outline-danger'}" 
+                            onclick="changeSubstatus('${cimNumber}', 'awaiting_analyst')"
+                            ${currentSubstatus === 'awaiting_analyst' ? 'disabled' : ''}>
+                        ⚠️ Awaiting Analyst
+                    </button>
+                </div>
+                ${currentSubstatus ? `<div style="font-size: 11px; color: #666; margin-top: 6px;">Current: ${currentSubstatus.replace('_', ' ').toUpperCase()}</div>` : ''}
+            </div>
+        `;
+    }
+    
+    const eventsHtml = events.map(event => buildEventCard(event, cimNumber)).join('');
+    container.innerHTML = substatusHtml + eventsHtml;
+}
+
+function buildEventCard(event, cimNumber) {
+    const statusMeta = getEventStatusMeta(event.work_status);
+    const directionMeta = getEventDirectionMeta(event.direction);
+    const timestamp = formatTimestamp(event.timestamp);
+    const analystText = getAnalystText(event);
+    const bulkChip = event.is_bulk_reply ? `<span class="bulk-label">Bulk Reply${event.bulk_reply_id ? ` • ${escapeHtml(event.bulk_reply_id)}` : ''}</span>` : '';
+    const bodyHtml = event.body ? escapeHtml(event.body).replace(/\n/g, '<br>') : '<em>No message body provided.</em>';
+    const actionsHtml = renderEventActions(event, cimNumber);
+
+    return `
+        <div class="event-card" id="event-${event.id}">
+            <div class="event-header">
+                <div>
+                    <div class="event-direction ${directionMeta.className}">${directionMeta.label}</div>
+                    <div class="event-subject">${escapeHtml(event.subject || '(No subject)')}</div>
+                    ${bulkChip}
+                </div>
+                <div class="event-meta">
+                    <span class="event-status-badge ${statusMeta.className}">${statusMeta.label}</span>
+                    <span>${timestamp}</span>
+                </div>
+            </div>
+            <div class="event-body">${bodyHtml}</div>
+            <div class="event-footer">
+                <div>${analystText}</div>
+                ${actionsHtml}
+            </div>
+        </div>
+    `;
+}
+
+function getEventStatusMeta(status) {
+    switch (status) {
+        case 'completed':
+            return { className: 'status-completed', label: '✓ Completed' };
+        case 'working':
+            return { className: 'status-working', label: '👤 Working' };
+        default:
+            return { className: 'status-unassigned', label: '⚠️ Unassigned' };
+    }
+}
+
+function getEventDirectionMeta(direction) {
+    switch ((direction || '').toLowerCase()) {
+        case 'inbound':
+            return { className: 'inbound', label: 'Inbound' };
+        case 'internal':
+            return { className: 'internal', label: 'Internal' };
+        default:
+            return { className: 'outbound', label: 'Outbound' };
+    }
+}
+
+function getAnalystText(event) {
+    if (event.work_status === 'completed') {
+        return '✓ Completed';
+    }
+    if (event.working_analyst_name) {
+        const youSuffix = event.working_analyst === currentUsername ? ' (You)' : '';
+        return `👤 ${escapeHtml(event.working_analyst_name)}${youSuffix}`;
+    }
+    return '⚠️ Unassigned';
+}
+
+function renderEventActions(event, cimNumber) {
+    const buttons = [];
+    const containerStart = `<div class="event-actions" data-event-actions="${event.id}">`;
+    const containerEnd = '</div>';
+
+    if (!currentUsername) {
+        return containerStart + containerEnd;
+    }
+
+    if (!event.working_analyst) {
+        buttons.push(`<button onclick="takeEvent(${event.id}, '${cimNumber}')">Take Event</button>`);
+    } else if (event.working_analyst === currentUsername) {
+        if (event.work_status !== 'completed') {
+            buttons.push(`<button onclick="completeEvent(${event.id}, '${cimNumber}')">Complete</button>`);
+        }
+        if (event.work_status === 'working') {
+            buttons.push(`<button onclick="releaseEvent(${event.id}, '${cimNumber}')">Release</button>`);
+        }
+    }
+
+    return containerStart + buttons.join('') + containerEnd;
+}
+
+function takeEvent(eventId, cimNumber) {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+    setEventActionLoading(eventId, true);
+    fetch(`/api/cim/events/${eventId}/take`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: currentUsername})
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (!result.success) {
+            throw new Error(result.error || 'Failed to take event');
+        }
+        showToast('You are now working this event', 'success');
+        refreshCaseEvents(cimNumber);
+    })
+    .catch(error => {
+        showToast(error.message, 'error');
+        setEventActionLoading(eventId, false);
+    });
+}
+
+function releaseEvent(eventId, cimNumber) {
+    setEventActionLoading(eventId, true);
+    fetch(`/api/cim/events/${eventId}/release`, { method: 'POST' })
+        .then(r => r.json())
+        .then(result => {
+            if (!result.success) {
+                throw new Error(result.error || 'Failed to release event');
+            }
+            showToast('Event released', 'success');
+            refreshCaseEvents(cimNumber);
+        })
+        .catch(error => {
+            showToast(error.message, 'error');
+            setEventActionLoading(eventId, false);
+        });
+}
+
+function completeEvent(eventId, cimNumber) {
+    setEventActionLoading(eventId, true);
+    fetch(`/api/cim/events/${eventId}/complete`, { method: 'POST' })
+        .then(r => r.json())
+        .then(result => {
+            if (!result.success) {
+                throw new Error(result.error || 'Failed to complete event');
+            }
+            showToast('Event marked as completed', 'success');
+            refreshCaseEvents(cimNumber);
+        })
+        .catch(error => {
+            showToast(error.message, 'error');
+            setEventActionLoading(eventId, false);
+        });
+}
+
+function setEventActionLoading(eventId, isLoading) {
+    const container = document.querySelector(`[data-event-actions="${eventId}"]`);
+    if (!container) {
+        return;
+    }
+    container.querySelectorAll('button').forEach(button => {
+        if (isLoading) {
+            if (!button.dataset.originalText) {
+                button.dataset.originalText = button.textContent;
+            }
+            button.textContent = 'Working...';
+        } else if (button.dataset.originalText) {
+            button.textContent = button.dataset.originalText;
+            delete button.dataset.originalText;
+        }
+        button.disabled = isLoading;
+    });
+}
+
+function formatTimestamp(timestamp) {
+    if (!timestamp) {
+        return 'Unknown time';
+    }
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) {
+        return timestamp;
+    }
+    return date.toLocaleString();
+}
+
+function escapeHtml(value) {
+    return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function getSelectedCaseNumbers() {
+    return Array.from(bulkState.selected.keys());
+}
+
+function ensureBulkActionAllowed() {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return false;
+    }
+    if (!bulkState.enabled) {
+        showToast('Enable bulk actions to continue', 'error');
+        return false;
+    }
+    if (bulkState.selected.size === 0) {
+        showToast('Select at least one case', 'error');
+        return false;
+    }
+    if (bulkState.pending) {
+        showToast('Another bulk action is in progress', 'error');
+        return false;
+    }
+    return true;
+}
+
+function setBulkPending(isPending) {
+    bulkState.pending = isPending;
+    updateBulkSelectionDisplay();
+}
+
+function performBulkTake() {
+    if (!ensureBulkActionAllowed()) return;
+    const cases = getSelectedCaseNumbers();
+    if (!confirm(`Take ownership of ${cases.length} case${cases.length === 1 ? '' : 's'}?`)) return;
+    executeBulkRequest('/api/cim/cases/bulk/take', {
+        username: currentUsername,
+        case_numbers: cases
+    }, handleBulkTakeResponse, 'take');
+}
+
+function performBulkSteal() {
+    if (!ensureBulkActionAllowed()) return;
+    const cases = getSelectedCaseNumbers();
+    if (!confirm(`Steal ${cases.length} case${cases.length === 1 ? '' : 's'} from current owners?`)) return;
+    executeBulkRequest('/api/cim/cases/bulk/steal', {
+        username: currentUsername,
+        case_numbers: cases
+    }, handleBulkStealResponse, 'steal');
+}
+
+function openBulkReplyModal() {
+    if (!ensureBulkActionAllowed()) return;
+    const modal = document.getElementById('bulkReplyModal');
+    if (!modal) return;
+    document.getElementById('bulkReplySelectionLabel').textContent = `${bulkState.selected.size} case${bulkState.selected.size === 1 ? '' : 's'} selected`;
+    modal.classList.add('active');
+}
+
+function closeBulkReplyModal() {
+    const modal = document.getElementById('bulkReplyModal');
+    if (modal) {
+        modal.classList.remove('active');
+    }
+}
+
+function submitBulkReply() {
+    if (!ensureBulkActionAllowed()) return;
+    const bodyField = document.getElementById('bulkReplyBody');
+    const body = (bodyField.value || '').trim();
+    if (!body) {
+        showToast('Message body is required', 'error');
+        return;
+    }
+    const subject = document.getElementById('bulkReplySubject').value.trim();
+    const markAwaiting = document.getElementById('bulkReplyMarkAwaiting').checked;
+    const payload = {
+        username: currentUsername,
+        case_numbers: getSelectedCaseNumbers(),
+        body,
+        mark_as_awaiting_reporter: markAwaiting
+    };
+    if (subject) {
+        payload.subject = subject;
+    }
+    executeBulkRequest('/api/cim/cases/bulk/reply', payload, response => {
+        handleBulkReplyResponse(response, markAwaiting);
+        closeBulkReplyModal();
+    }, 'reply');
+}
+
+function openBulkEscalateModal() {
+    if (!ensureBulkActionAllowed()) return;
+    const modal = document.getElementById('bulkEscalateModal');
+    if (!modal) return;
+    document.getElementById('bulkEscalateSelectionLabel').textContent = `${bulkState.selected.size} case${bulkState.selected.size === 1 ? '' : 's'} selected`;
+    modal.classList.add('active');
+    const modeRadio = document.querySelector('input[name="bulkEscalateMode"]:checked');
+    const currentMode = modeRadio ? modeRadio.value : 'link_existing';
+    toggleEscalateMode(currentMode);
+    loadIncidentOptions();
+}
+
+function closeBulkEscalateModal() {
+    const modal = document.getElementById('bulkEscalateModal');
+    if (modal) {
+        modal.classList.remove('active');
+    }
+}
+
+function toggleEscalateMode(mode) {
+    const existing = document.getElementById('bulkEscalateExistingFields');
+    const newFields = document.getElementById('bulkEscalateNewFields');
+    if (mode === 'create_new') {
+        if (existing) existing.style.display = 'none';
+        if (newFields) newFields.style.display = 'block';
+    } else {
+        if (existing) existing.style.display = 'block';
+        if (newFields) newFields.style.display = 'none';
+    }
+}
+
+function submitBulkEscalate() {
+    if (!ensureBulkActionAllowed()) return;
+    const modeRadio = document.querySelector('input[name="bulkEscalateMode"]:checked');
+    const mode = modeRadio ? modeRadio.value : 'link_existing';
+    const reason = document.getElementById('bulkEscalateReason').value.trim();
+    const payload = {
+        username: currentUsername,
+        case_numbers: getSelectedCaseNumbers(),
+        action: mode,
+        reason
+    };
+
+    if (mode === 'link_existing') {
+        const incSelect = document.getElementById('bulkEscalateIncidentSelect');
+        const incNumber = incSelect ? incSelect.value : '';
+        if (!incNumber) {
+            showToast('Select an incident to link to', 'error');
+            return;
+        }
+        payload.inc_number = incNumber;
+    } else {
+        const title = document.getElementById('bulkEscalateTitle').value.trim();
+        if (!title) {
+            showToast('Incident title is required', 'error');
+            return;
+        }
+        payload.incident_title = title;
+        payload.incident_type = document.getElementById('bulkEscalateType').value.trim() || 'general';
+        payload.severity = document.getElementById('bulkEscalateSeverity').value;
+        payload.priority = document.getElementById('bulkEscalatePriority').value;
+        payload.incident_description = document.getElementById('bulkEscalateDescription').value.trim();
+    }
+
+    executeBulkRequest('/api/cim/cases/bulk/escalate', payload, response => {
+        handleBulkEscalateResponse(response);
+        closeBulkEscalateModal();
+    }, 'escalate');
+}
+
+function executeBulkRequest(endpoint, payload, onSuccess, operationLabel) {
+    setBulkPending(true);
+    fetch(endpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    })
+    .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.error) {
+            throw new Error(data.error || `Bulk ${operationLabel} failed`);
+        }
+        return data;
+    })
+    .then(data => {
+        showBulkSummaryToast(data, operationLabel);
+        if (typeof onSuccess === 'function') {
+            onSuccess(data);
+        }
+    })
+    .catch(error => {
+        showToast(error.message, 'error');
+    })
+    .finally(() => {
+        setBulkPending(false);
+    });
+}
+
+function finalizeBulkSelection(response, options = {}) {
+    const preserveFailures = options.preserveFailures !== false;
+    if (!preserveFailures) {
+        clearBulkSelection();
+        return;
+    }
+    const failedCases = new Set(
+        (response.results || [])
+            .filter(result => result.outcome === 'failed')
+            .map(result => result.cim_number)
+    );
+    if (!failedCases.size) {
+        clearBulkSelection();
+        return;
+    }
+    bulkState.selected.clear();
+    bulkState.checkboxes.forEach(cb => {
+        const caseNumber = cb.dataset.case;
+        const shouldSelect = failedCases.has(caseNumber);
+        cb.checked = shouldSelect;
+        setRowSelected(caseNumber, shouldSelect);
+        if (shouldSelect) {
+            bulkState.selected.set(caseNumber, true);
+        }
+    });
+    syncSelectAllState();
+    updateBulkSelectionDisplay();
+}
+
+function syncExpansionColspan() {
+    const colspan = bulkState.enabled ? 6 : 5;
+    document.querySelectorAll('.case-expansion-cell').forEach(cell => {
+        cell.setAttribute('colspan', colspan);
+    });
+}
+
+function handleBulkTakeResponse(response) {
+    response.results.forEach(result => {
+        if (result.outcome === 'success') {
+            const ownerName = (result.metadata && result.metadata.new_owner_name) || currentUsername;
+            updateCaseRow(result.cim_number, ownerName, 'reject');
+        }
+    });
+    finalizeBulkSelection(response);
+}
+
+function handleBulkStealResponse(response) {
+    response.results.forEach(result => {
+        if (result.outcome === 'success') {
+            const ownerName = (result.metadata && result.metadata.new_owner_name) || currentUsername;
+            updateCaseRow(result.cim_number, ownerName, 'reject');
+        }
+    });
+    finalizeBulkSelection(response);
+}
+
+function handleBulkReplyResponse(response, markAwaiting) {
+    response.results.forEach(result => {
+        if (result.outcome === 'success') {
+            if (markAwaiting) {
+                updateCaseStatusBadge(result.cim_number, 'awaiting_reporter');
+            }
+        }
+    });
+    finalizeBulkSelection(response);
+}
+
+function handleBulkEscalateResponse(response) {
+    const incidentInfo = response.incident || {};
+    response.results.forEach(result => {
+        if (result.outcome === 'success') {
+            updateCaseStatusBadge(result.cim_number, 'escalated_to_inc');
+            if (result.metadata && result.metadata.inc_number) {
+                updateLinkedIncidentLabel(result.cim_number, result.metadata.inc_number);
+            } else if (incidentInfo.inc_number) {
+                updateLinkedIncidentLabel(result.cim_number, incidentInfo.inc_number);
+            }
+        }
+    });
+    finalizeBulkSelection(response);
+}
+
+function showBulkSummaryToast(response, operationLabel) {
+    const counts = response.counts || {};
+    const success = counts.success || 0;
+    const failed = counts.failed || 0;
+    const skipped = counts.skipped || 0;
+    const parts = [];
+    if (success) parts.push(`${success} success`);
+    if (failed) parts.push(`${failed} failed`);
+    if (skipped) parts.push(`${skipped} skipped`);
+    const summary = parts.length ? parts.join(' • ') : 'No changes made';
+    showToast(`Bulk ${operationLabel}: ${summary}`, failed ? 'error' : 'success');
+}
+
+/**
+ * Update case status badge with proper substatus handling
+ * Supports all Open substatus types: in_progress, awaiting_reporter, awaiting_analyst
+ * @param {string} cimNumber - Case number
+ * @param {string} status - Main status (new, open, resolved, etc.)
+ * @param {string} substatus - Optional substatus (in_progress, awaiting_reporter, awaiting_analyst)
+ */
+function updateCaseStatusBadge(cimNumber, status, substatus = null) {
+    const statusCell = document.getElementById(`status-cell-${cimNumber}`);
+    if (!statusCell) return;
+    
+    // Get the case row to update data attributes
+    const caseRow = document.getElementById(`case-row-${cimNumber}`);
+    if (!caseRow) return;
+    
+    // Build case data object for renderStateBadge
+    const caseData = {
+        cim_number: cimNumber,
+        status: status,
+        substatus: substatus,
+        owner_name: caseRow.dataset.owner || null,
+        status_changed_at: new Date().toISOString(),
+        substatus_changed_at: substatus ? new Date().toISOString() : null,
+        status_changed_by: currentUsername
+    };
+    
+    // Use renderStateBadge to generate proper badge HTML with icons and styling
+    statusCell.innerHTML = renderStateBadge(caseData);
+    
+    // Update row data attributes for consistency
+    caseRow.dataset.status = status;
+    caseRow.dataset.substatus = substatus || '';
+    caseRow.dataset.statusChangedAt = caseData.status_changed_at;
+    if (substatus) {
+        caseRow.dataset.substatusChangedAt = caseData.substatus_changed_at;
+    }
+    caseRow.dataset.statusChangedBy = currentUsername;
+}
+
+function updateLinkedIncidentLabel(cimNumber, incNumber) {
+    const span = document.getElementById(`linked-inc-${cimNumber}`);
+    if (!span) return;
+    span.textContent = incNumber ? ` • 🔗 ${incNumber}` : '';
+}
+
+function loadIncidentOptions() {
+    if (bulkState.incidentsLoaded) {
+        return;
+    }
+    const select = document.getElementById('bulkEscalateIncidentSelect');
+    if (!select) return;
+    fetch('/api/inc/list')
+        .then(r => r.json())
+        .then(data => {
+            select.innerHTML = '';
+            if (!data.incidents || !data.incidents.length) {
+                select.innerHTML = '<option value="">No open incidents available</option>';
+                return;
+            }
+            select.innerHTML = '<option value="">-- Select Incident --</option>';
+            data.incidents.forEach(inc => {
+                const label = `${inc.inc_number} • ${inc.title} (${inc.status})`;
+                select.innerHTML += `<option value="${inc.inc_number}">${label}</option>`;
+            });
+            bulkState.incidentsLoaded = true;
+        })
+        .catch(() => {
+            select.innerHTML = '<option value="">Failed to load incidents</option>';
+        });
+}
+
+// ==================== v1.4: Case Action Functions ====================
+
+// ==================== Statistics & Status Update Functions ====================
+
+/**
+ * Update statistics counters by fetching fresh data from API
+ * Called after take/reject/steal actions to keep dashboard current
+ */
+async function updateStatisticsCounters() {
+    try {
+        const response = await fetch('/api/cim/statistics');
+        if (!response.ok) {
+            throw new Error('Failed to fetch statistics');
+        }
+        
+        const stats = await response.json();
+        
+        // Update each counter element by ID
+        const openCasesEl = document.getElementById('stat-open-cases');
+        const awaitingResponseEl = document.getElementById('stat-awaiting-response');
+        const thisMonthEl = document.getElementById('stat-this-month');
+        const totalCasesEl = document.getElementById('stat-total-cases');
+        
+        if (openCasesEl) openCasesEl.textContent = stats.open_cases;
+        if (awaitingResponseEl) awaitingResponseEl.textContent = stats.awaiting_response;
+        if (thisMonthEl) thisMonthEl.textContent = stats.this_month;
+        if (totalCasesEl) totalCasesEl.textContent = stats.total_cases;
+        
+    } catch (error) {
+        console.error('Error updating statistics:', error);
+        // Non-critical error, don't show toast to user
+    }
+}
+
+/**
+ * Update case status badge in the table
+ * @param {string} cimNumber - Case number
+ * @param {string} status - New status (new, open, closed, hidden)
+ * @param {string} substatus - New substatus (in_progress, awaiting_reporter, awaiting_analyst)
+ */
+function updateCaseStatusBadge(cimNumber, status, substatus) {
+    const statusCell = document.getElementById(`status-cell-${cimNumber}`);
+    if (!statusCell) return;
+    
+    // Determine badge appearance based on status
+    let icon = '';
+    let label = '';
+    let cssClass = '';
+    
+    if (status === 'new') {
+        icon = '🆕';
+        label = 'NEW';
+        cssClass = 'badge-new';
+    } else if (status === 'open') {
+        icon = '📂';
+        label = 'OPEN';
+        cssClass = 'badge-open';
+    } else if (status === 'closed') {
+        icon = '✅';
+        label = 'CLOSED';
+        cssClass = 'badge-closed';
+    } else if (status === 'hidden') {
+        icon = '🗑️';
+        label = 'HIDDEN';
+        cssClass = 'badge-hidden';
+    } else {
+        icon = '❓';
+        label = status.toUpperCase();
+        cssClass = 'badge-new';
+    }
+    
+    // Build HTML with status badge
+    let html = `<div style="margin-bottom: 4px;">
+        <span class="badge ${cssClass}">${icon} ${label}</span>
+    </div>`;
+    
+    // Add substatus indicator if present
+    if (substatus) {
+        let ledClass = 'led-default';
+        if (substatus === 'in_progress') ledClass = 'led-in-progress';
+        else if (substatus === 'awaiting_reporter') ledClass = 'led-awaiting-reporter';
+        else if (substatus === 'awaiting_analyst') ledClass = 'led-awaiting-analyst';
+        
+        const substatusText = substatus.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+        html += `<div class="status-substatus-wrap">
+            <span class="status-led ${ledClass}"></span>${substatusText}
+        </div>`;
+    }
+    
+    statusCell.innerHTML = html;
+    
+    // Update row data attributes for consistency
+    const row = document.getElementById(`case-row-${cimNumber}`);
+    if (row) {
+        row.dataset.status = status;
+        row.dataset.substatus = substatus || '';
+        row.dataset.statusChangedAt = new Date().toISOString();
+        row.dataset.statusChangedBy = currentUsername;
+    }
+}
+
+
+function takeCase(cimNumber) {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+    
+    // Confirmation
+    if (!confirm(`Take ownership of ${cimNumber}?`)) return;
+    
+    // Show loading state
+    const actionDiv = document.getElementById(`action-${cimNumber}`);
+    const originalHTML = actionDiv.innerHTML;
+    actionDiv.innerHTML = '<span class="spinner"></span> Taking...';
+    
+    fetch(`/api/cim/cases/${cimNumber}/take`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: currentUsername})
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            showToast(`Successfully took ${cimNumber}`, 'success');
+            
+            // Update owner and action button
+            updateCaseRow(cimNumber, result.owner_name, 'reject');
+            
+            // Update status badge (new → open)
+            if (result.status) {
+                updateCaseStatusBadge(cimNumber, result.status, result.substatus);
+            }
+            
+            // Update statistics counters
+            updateStatisticsCounters();
+            
+        } else {
+            throw new Error(result.error || 'Failed to take case');
+        }
+    })
+    .catch(error => {
+        showToast(error.message, 'error');
+        actionDiv.innerHTML = originalHTML;
+    });
+}
+
+function rejectCase(cimNumber) {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+    
+    // Confirmation
+    if (!confirm(`Reject ${cimNumber}? This will make it available for others to take.`)) return;
+    
+    // Show loading state
+    const actionDiv = document.getElementById(`action-${cimNumber}`);
+    const originalHTML = actionDiv.innerHTML;
+    actionDiv.innerHTML = '<span class="spinner"></span> Rejecting...';
+    
+    fetch(`/api/cim/cases/${cimNumber}/reject`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: currentUsername})
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            showToast(`Successfully rejected ${cimNumber}`, 'success');
+            
+            // Update owner and action button
+            updateCaseRow(cimNumber, 'nobody', 'take');
+            
+            // Update status badge (open → new)
+            if (result.status) {
+                updateCaseStatusBadge(cimNumber, result.status, result.substatus);
+            }
+            
+            // Update statistics counters
+            updateStatisticsCounters();
+            
+        } else {
+            throw new Error(result.error || 'Failed to reject case');
+        }
+    })
+    .catch(error => {
+        showToast(error.message, 'error');
+        actionDiv.innerHTML = originalHTML;
+    });
+}
+
+function stealCase(cimNumber) {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+    
+    // Get current owner for confirmation message
+    const ownerSpan = document.getElementById(`owner-${cimNumber}`);
+    const currentOwner = ownerSpan.textContent.trim();
+    
+    // Confirmation
+    if (!confirm(`Steal ${cimNumber} from ${currentOwner}?`)) return;
+    
+    // Show loading state
+    const actionDiv = document.getElementById(`action-${cimNumber}`);
+    const originalHTML = actionDiv.innerHTML;
+    actionDiv.innerHTML = '<span class="spinner"></span> Stealing...';
+    
+    fetch(`/api/cim/cases/${cimNumber}/steal`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: currentUsername})
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            showToast(`Successfully stole ${cimNumber} from ${result.previous_owner_name}`, 'success');
+            
+            // Update owner and action button
+            updateCaseRow(cimNumber, result.new_owner_name, 'reject');
+            
+            // Update statistics counters (ownership change might affect counts)
+            updateStatisticsCounters();
+            
+        } else {
+            throw new Error(result.error || 'Failed to steal case');
+        }
+    })
+    .catch(error => {
+        showToast(error.message, 'error');
+        actionDiv.innerHTML = originalHTML;
+    });
+}
+
+function updateCaseRow(cimNumber, ownerName, buttonType) {
+    // Update owner display
+    const ownerSpan = document.getElementById(`owner-${cimNumber}`);
+    ownerSpan.textContent = ownerName;
+    
+    if (ownerName === 'nobody') {
+        ownerSpan.className = 'owner-cell nobody';
+    } else {
+        ownerSpan.className = 'owner-cell';
+    }
+    
+    // Update action button
+    const actionDiv = document.getElementById(`action-${cimNumber}`);
+    
+    if (buttonType === 'take') {
+        actionDiv.innerHTML = `
+            <button class="action-btn btn-take" onclick="takeCase('${cimNumber}')">
+                Take
+            </button>
+        `;
+    } else if (buttonType === 'reject') {
+        actionDiv.innerHTML = `
+            <button class="action-btn btn-reject" onclick="rejectCase('${cimNumber}')">
+                Reject
+            </button>
+        `;
+    } else if (buttonType === 'steal') {
+        actionDiv.innerHTML = `
+            <button class="action-btn btn-steal" onclick="stealCase('${cimNumber}')">
+                Steal
+            </button>
+        `;
+    }
+    
+    // If filter is active and case is now taken, hide the row
+    const hideTaken = document.getElementById('hideTakenFilter').checked;
+    if (hideTaken && ownerName !== 'nobody') {
+        const row = document.getElementById(`case-row-${cimNumber}`);
+        row.style.display = 'none';
+    }
+}
+
+// ==================== v1.4: Filter Function ====================
+
+function toggleHideTaken(checked) {
+    // Reload page with filter parameter
+    const url = new URL(window.location);
+    if (checked) {
+        url.searchParams.set('hide_taken', 'true');
+    } else {
+        url.searchParams.delete('hide_taken');
+    }
+    window.location.href = url.toString();
+}
+
+// ==================== Toast Notifications ====================
+
+function showToast(message, type = 'success') {
+    const toast = document.getElementById('toast');
+    const icon = document.getElementById('toast-icon');
+    const msg = document.getElementById('toast-message');
+    
+    // Set icon based on type
+    icon.textContent = type === 'success' ? '✅' : '❌';
+    msg.textContent = message;
+    
+    // Set class for styling
+    toast.className = `toast ${type} show`;
+    
+    // Auto-hide after 3 seconds
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 3000);
+}
+
+// ==================== Modal Functions ====================
+
+function showNewCaseModal() {
+    document.getElementById('newCaseModal').classList.add('active');
+    loadUsers();
+}
+
+function closeNewCaseModal() {
+    document.getElementById('newCaseModal').classList.remove('active');
+}
+
+function loadUsers() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('assignedTo');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                select.innerHTML += `<option value="${user.username}">${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+
+function createCase() {
+    const data = {
+        reporter_email: document.getElementById('reporterEmail').value,
+        reporter_name: document.getElementById('reporterName').value,
+        subject: document.getElementById('caseSubject').value,
+        initial_report: document.getElementById('initialReport').value,
+        priority: document.getElementById('casePriority').value,
+        assigned_to: document.getElementById('assignedTo').value || null
+    };
+    
+    if (!data.reporter_email || !data.subject) {
+        showToast('Please fill in required fields', 'error');
+        return;
+    }
+    
+    fetch('/api/cim/cases/create', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            location.href = result.redirect;
+        } else {
+            showToast('Failed to create case', 'error');
+        }
+    })
+    .catch(error => {
+        showToast('Error creating case: ' + error.message, 'error');
+    });
+}
+
+// =============================================================================
+// v1.7.5: Enhanced Badge Rendering
+// =============================================================================
+
+/**
+ * Render state + substatus badge with proper styling and tooltip
+ * @param {Object} caseData - Case object with status, substatus, and timestamps
+ * @returns {string} HTML for the badge
+ */
+function renderStateBadge(caseData) {
+    const state = (caseData.status || 'new').toLowerCase();
+    const substatus = caseData.substatus ? caseData.substatus.toLowerCase() : null;
+    
+    let icon = '';
+    let label = '';
+    let cssClass = '';
+    
+    // Determine badge appearance based on state and substatus
+    if (state === 'new') {
+        icon = '🆕';
+        label = 'NEW';
+        cssClass = 'badge-new';
+    } else if (state === 'open') {
+        // v1.7.6.6: No icons for Open substatus - only colored indicator lights
+        if (substatus === 'in_progress') {
+            icon = '';
+            label = 'OPEN / In Progress';
+            cssClass = 'badge-open-in-progress';
+        } else if (substatus === 'awaiting_reporter') {
+            icon = '';
+            label = 'OPEN / Awaiting Reporter';
+            // Check if overdue (>24h)
+            const hours = calculateSubstatusDuration(caseData);
+            cssClass = hours >= 24 
+                ? 'badge-open-awaiting-reporter-overdue' 
+                : 'badge-open-awaiting-reporter';
+        } else if (substatus === 'awaiting_analyst') {
+            icon = '';
+            label = 'OPEN / Awaiting Analyst';
+            cssClass = 'badge-open-awaiting-analyst';
+        } else {
+            // OPEN with no substatus (shouldn't happen, but handle it)
+            icon = '';
+            label = 'OPEN';
+            cssClass = 'badge-open-in-progress';
+        }
+    } else if (state === 'resolved') {
+        icon = '✅';
+        label = 'RESOLVED';
+        cssClass = 'badge-resolved';
+    } else if (state === 'hidden') {
+        icon = '🚫';
+        label = 'HIDDEN';
+        cssClass = 'badge-hidden';
+    } else {
+        // Fallback for unknown states
+        icon = '❓';
+        label = state.toUpperCase();
+        cssClass = 'badge-new';
+    }
+    
+    // Build tooltip with duration and owner info
+    const duration = formatDuration(caseData.status_changed_at || caseData.updated_at);
+    const owner = caseData.owner_name || caseData.assigned_to || 'None';
+    const changedBy = caseData.status_changed_by || 'System';
+    
+    const tooltip = `${label}\\nDuration: ${duration}\\nOwner: ${owner}\\nLast changed by: ${changedBy}`;
+    
+    // v1.7.6.6: Only show icon if it exists (not empty)
+    const iconHtml = icon ? `<span class="state-badge-icon">${icon}</span>` : '';
+    
+    return `
+        <span class="state-badge ${cssClass}" title="${escapeHtml(tooltip)}">
+            ${iconHtml}
+            <span class="state-badge-text">${label}</span>
+        </span>
+    `;
+}
+
+/**
+ * Calculate duration since substatus changed (in hours)
+ * @param {Object} caseData - Case data with substatus_changed_at timestamp
+ * @returns {number} Hours since substatus changed
+ */
+function calculateSubstatusDuration(caseData) {
+    if (!caseData.substatus_changed_at) return 0;
+    
+    const now = new Date();
+    const changed = new Date(caseData.substatus_changed_at);
+    const diffMs = now - changed;
+    const diffHours = diffMs / (1000 * 60 * 60);
+    
+    return Math.floor(diffHours);
+}
+
+/**
+ * Format duration from timestamp to human-readable string
+ * @param {string} timestamp - ISO timestamp
+ * @returns {string} Formatted duration (e.g., "2d 3h" or "5h 30m")
+ */
+function formatDuration(timestamp) {
+    if (!timestamp) return 'Unknown';
+    
+    const now = new Date();
+    const past = new Date(timestamp);
+    const diffMs = now - past;
+    
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+    
+    if (diffDays > 0) {
+        return `${diffDays}d ${diffHours % 24}h`;
+    }
+    if (diffHours > 0) {
+        return `${diffHours}h ${diffMins % 60}m`;
+    }
+    return `${diffMins}m`;
+}
+
+/**
+ * Update all state badges on the page with enhanced rendering
+ * Called on page load to replace server-rendered badges with dynamic ones
+ */
+function updateAllStateBadges() {
+    // Get all case data from the table
+    const caseRows = document.querySelectorAll('tr[id^="case-row-"]');
+    
+    caseRows.forEach(row => {
+        const caseNumber = row.dataset.case;
+        if (!caseNumber) return;
+        
+        // Extract case data from the row
+        const caseData = extractCaseDataFromRow(row, caseNumber);
+        
+        // Get the status cell and update it
+        const statusCell = document.getElementById(`status-cell-${caseNumber}`);
+        if (statusCell) {
+            statusCell.innerHTML = renderStateBadge(caseData);
+        }
+    });
+}
+
+/**
+ * Extract case data from a table row for badge rendering
+ * @param {HTMLElement} row - The table row element
+ * @param {string} caseNumber - The case number
+ * @returns {Object} Case data object
+ */
+function extractCaseDataFromRow(row, caseNumber) {
+    // v1.7.5: Read data from data attributes added to table row
+    const status = row.dataset.status || 'new';
+    const substatus = row.dataset.substatus || null;
+    const statusChangedAt = row.dataset.statusChangedAt || null;
+    const substatusChangedAt = row.dataset.substatusChangedAt || null;
+    const statusChangedBy = row.dataset.statusChangedBy || null;
+    
+    // Get owner info from the owner cell
+    const ownerSpan = document.getElementById(`owner-${caseNumber}`);
+    const owner = ownerSpan ? ownerSpan.textContent.trim() : null;
+    
+    return {
+        cim_number: caseNumber,
+        status: status,
+        substatus: substatus === '' ? null : substatus,
+        owner_name: owner === 'nobody' ? null : owner,
+        status_changed_at: statusChangedAt,
+        substatus_changed_at: substatusChangedAt,
+        status_changed_by: statusChangedBy
+    };
+}
+
+// =============================================================================
+// v1.7.5: Manual Substatus Change Functions
+// =============================================================================
+
+/**
+ * Change case substatus manually
+ * @param {string} cimNumber - Case number
+ * @param {string} newSubstatus - Target substatus (in_progress, awaiting_reporter, awaiting_analyst)
+ */
+async function changeSubstatus(cimNumber, newSubstatus) {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/cim/cases/${cimNumber}/change-state`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                new_substatus: newSubstatus,
+                transition_type: 'manual',
+                trigger: 'manual_substatus_change'
+            })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'Failed to change substatus');
+        }
+        
+        const result = await response.json();
+        showToast(`Substatus changed to ${newSubstatus.replace('_', ' ')}`, 'success');
+        
+        // Update the case row data attributes
+        const caseRow = document.getElementById(`case-row-${cimNumber}`);
+        if (caseRow) {
+            caseRow.dataset.substatus = newSubstatus;
+            caseRow.dataset.substatusChangedAt = new Date().toISOString();
+            caseRow.dataset.statusChangedBy = currentUsername;
+        }
+        
+        // Refresh the badge in the table
+        const caseRows = document.querySelectorAll(`tr[id="case-row-${cimNumber}"]`);
+        caseRows.forEach(row => {
+            const caseData = extractCaseDataFromRow(row, cimNumber);
+            const statusCell = document.getElementById(`status-cell-${cimNumber}`);
+            if (statusCell) {
+                statusCell.innerHTML = renderStateBadge(caseData);
+            }
+        });
+        
+        // Refresh the events/buttons in the expansion if it's open
+        if (expandedCaseId === cimNumber) {
+            refreshCaseEvents(cimNumber);
+        }
+        
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+</script>
+{% endblock %}

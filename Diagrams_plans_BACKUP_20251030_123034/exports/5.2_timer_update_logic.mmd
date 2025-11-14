@@ -1,0 +1,34 @@
+flowchart TD
+    Start([Scheduled Job: Every 5 min]) --> QueryDB[SELECT FROM tickets WHERE substatus = AWAITING_REPORTER AND is_hidden = false]
+    
+    QueryDB --> CheckResults{Found tickets?}
+    
+    CheckResults -->|No| Sleep[Wait 5 minutes]
+    Sleep --> Start
+    
+    CheckResults -->|Yes| LoopStart{For Each Ticket}
+    
+    LoopStart --> CalcTime[Calculate: elapsed = now minus substatus_changed_at, hours = elapsed divided by 3600]
+    
+    CalcTime --> CheckThreshold{hours greater equal 24 AND not flagged?}
+    
+    CheckThreshold -->|Yes| SetFlag[Set needs_attention = true Update UI cache Trigger alert]
+    
+    CheckThreshold -->|No| CheckFlag{hours greater equal 48 AND not escalated?}
+    
+    SetFlag --> CheckFlag
+    
+    CheckFlag -->|Yes| Escalate[Create Alert: Notify team lead, Add to escalation queue, Mark escalated = true]
+    
+    CheckFlag -->|No| NextTicket[Move to next ticket]
+    Escalate --> NextTicket
+    
+    NextTicket --> LoopEnd{More Tickets?}
+    
+    LoopEnd -->|Yes| LoopStart
+    LoopEnd -->|No| UpdateCache[Update UI Cache: Refresh dashboard counts Update color indicators]
+    
+    UpdateCache --> Sleep
+    
+    style SetFlag fill:#fdd835
+    style Escalate fill:#ef5350,color:#fff

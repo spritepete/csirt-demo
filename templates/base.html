@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CSIRT Platform{% endblock %}</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .header .subtitle { opacity: 0.9; font-size: 14px; }
+        .nav {
+            background: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+        .nav a {
+            color: #667eea;
+            text-decoration: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+        .nav a:hover, .nav a.active {
+            background: #667eea;
+            color: white;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        .btn-primary:hover { background: #5568d3; }
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .badge.open { background: #fef3c7; color: #92400e; }
+        .badge.awaiting { background: #dbeafe; color: #1e40af; }
+        .badge.resolved { background: #d1fae5; color: #065f46; }
+        
+        /* ========================================
+           State Flow Visualization v1.8.0
+           ======================================== */
+        
+        /* State badges - Main status indicators */
+        .badge-state {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 12px;
+            border-radius: 16px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: all 0.2s ease;
+        }
+        
+        .badge-state:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+        
+        .badge-state-new {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+        }
+        
+        .badge-state-open {
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+            color: white;
+        }
+        
+        .badge-state-resolved {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+        }
+        
+        .badge-state-closed {
+            background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+            color: white;
+        }
+        
+        .badge-state-hidden {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+        
+        /* Substatus badges - Workflow indicators */
+        .badge-substatus {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.75rem;
+            margin-left: 6px;
+            border: 2px solid currentColor;
+            transition: all 0.2s ease;
+        }
+        
+        .badge-substatus:hover {
+            transform: scale(1.05);
+        }
+        
+        .badge-substatus-in-progress {
+            background: #dbeafe;
+            color: #1e40af;
+            border-color: #3b82f6;
+        }
+        
+        .badge-substatus-awaiting-reporter {
+            background: #fef3c7;
+            color: #92400e;
+            border-color: #f59e0b;
+        }
+        
+        .badge-substatus-awaiting-analyst {
+            background: #e0e7ff;
+            color: #3730a3;
+            border-color: #6366f1;
+        }
+        
+        /* Status display container */
+        .status-display {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        /* Linked incident badge */
+        .badge-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            background: #f3f4f6;
+            color: #374151;
+            border: 1px solid #d1d5db;
+        }
+        
+        .badge-link a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        
+        .badge-link a:hover {
+            text-decoration: underline;
+        }
+        
+        /* State action buttons */
+        .state-actions {
+            background: white;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .action-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        
+        .action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .action-btn:active {
+            transform: translateY(0);
+        }
+        
+        .action-btn.btn-success {
+            background: #10b981;
+            color: white;
+        }
+        
+        .action-btn.btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .action-btn.btn-warning {
+            background: #f59e0b;
+            color: white;
+        }
+        
+        .action-btn.btn-info {
+            background: #3b82f6;
+            color: white;
+        }
+        
+        .action-hints {
+            margin-top: 12px;
+            padding: 12px;
+            background: #f9fafb;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+        
+        .hint-text {
+            font-size: 0.9rem;
+            color: #4b5563;
+            margin: 0;
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+            .badge-state {
+                font-size: 0.75rem;
+                padding: 4px 10px;
+            }
+            
+            .badge-substatus {
+                font-size: 0.7rem;
+                padding: 2px 8px;
+            }
+            
+            .status-display {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .action-group {
+                flex-direction: column;
+            }
+            
+            .action-btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+        
+        /* Badge icons */
+        .badge-icon {
+            font-size: 1em;
+            line-height: 1;
+        }
+        
+        .badge-label {
+            line-height: 1;
+        }
+        
+        /* Accessibility */
+        .badge-state:focus,
+        .badge-substatus:focus,
+        .action-btn:focus {
+            outline: 2px solid #667eea;
+            outline-offset: 2px;
+        }
+        
+        /* Animation for state changes */
+        @keyframes stateChange {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        
+        .badge-state.animating {
+            animation: stateChange 0.5s ease;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% block header %}
+    <div class="header">
+        <h1>🛡️ CSIRT Platform Demo</h1>
+        <div class="subtitle">Integrated Incident Management System</div>
+    </div>
+    {% endblock %}
+    
+    <div class="nav">
+        <a href="/">🏠 Home</a>
+        <a href="/cim" {% if request.path.startswith('/cim') %}class="active"{% endif %}>📋 CIM</a>
+        <a href="/inc" {% if request.path.startswith('/inc') %}class="active"{% endif %}>🎯 INC</a>
+        <a href="/inv" {% if request.path.startswith('/inv') %}class="active"{% endif %}>🔍 INV</a>
+        <a href="/users" {% if request.path.startswith('/users') or request.path == '/profile' %}class="active"{% endif %}>👥 Users</a>
+        <div style="flex: 1;"></div>
+        {% if session.username %}
+        <a href="/profile" style="display: flex; align-items: center; gap: 6px;">
+            <span>👤</span>
+            <span>{{ session.full_name }}</span>
+        </a>
+        <a href="/logout">🚪 Logout</a>
+        {% endif %}
+    </div>
+    
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+    
+    {% block scripts %}{% endblock %}
+</body>
+</html>

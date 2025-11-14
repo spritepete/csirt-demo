@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>5.2 Timer Update Logic</title>
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    </script>
+    <style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;margin:0;padding:20px;background:#f5f5f5}.container{max-width:1400px;margin:0 auto;background:white;padding:30px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1)}h1{color:#333;margin-top:0}</style>
+</head>
+<body>
+    <div class="container">
+        <h1>5.2 Timer Update Logic (Background Job)</h1>
+        <div class="mermaid">
+flowchart TD
+    Start([Scheduled Job: Every 5 min]) --> QueryDB[SELECT FROM tickets WHERE substatus = AWAITING_REPORTER AND is_hidden = false]
+    QueryDB --> CheckResults{Found tickets?}
+    CheckResults -->|No| Sleep[Wait 5 minutes]
+    Sleep --> Start
+    CheckResults -->|Yes| LoopStart{For Each Ticket}
+    LoopStart --> CalcTime[Calculate: elapsed = now minus substatus_changed_at, hours = elapsed divided by 3600]
+    CalcTime --> CheckThreshold{hours greater equal 24 AND not flagged?}
+    CheckThreshold -->|Yes| SetFlag[Set needs_attention = true Update UI cache Trigger alert]
+    CheckThreshold -->|No| CheckFlag{hours greater equal 48 AND not escalated?}
+    SetFlag --> CheckFlag
+    CheckFlag -->|Yes| Escalate[Create Alert: Notify team lead, Add to escalation queue, Mark escalated = true]
+    CheckFlag -->|No| NextTicket[Move to next ticket]
+    Escalate --> NextTicket
+    NextTicket --> LoopEnd{More Tickets?}
+    LoopEnd -->|Yes| LoopStart
+    LoopEnd -->|No| UpdateCache[Update UI Cache: Refresh dashboard counts Update color indicators]
+    UpdateCache --> Sleep
+    style SetFlag fill:#fdd835
+    style Escalate fill:#ef5350,color:#fff
+        </div>
+    </div>
+</body>
+</html>

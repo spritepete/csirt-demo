@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}User Management{% endblock %}
+
+{% block content %}
+<div style="max-width: 1400px; margin: 0 auto; padding: 20px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+        <div>
+            <h1 style="color: #333; margin: 0;">👥 User Management</h1>
+            <p style="color: #666; margin-top: 5px;">Manage CSIRT team members and assignments</p>
+        </div>
+        {% if session.role == 'admin' %}
+        <button onclick="showCreateUserModal()" style="padding: 12px 24px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">
+            ➕ Create New User
+        </button>
+        {% endif %}
+    </div>
+
+    <!-- Users Grid -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px;">
+        {% for stat in user_stats %}
+        <div class="user-card" style="background: white; border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transition: transform 0.2s, box-shadow 0.2s;">
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 16px;">
+                <div style="flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                        <h3 style="margin: 0; color: #333;">{{ stat.user.full_name }}</h3>
+                        {% if not stat.user.active %}
+                        <span style="background: #fef2f2; color: #dc2626; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">INACTIVE</span>
+                        {% endif %}
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; color: #666; font-size: 14px;">
+                        <span style="font-family: 'Courier New', monospace; background: #f3f4f6; padding: 2px 8px; border-radius: 4px;">{{ stat.user.username }}</span>
+                        <span class="role-badge role-{{ stat.user.role }}">{{ stat.user.role }}</span>
+                    </div>
+                </div>
+                <div style="font-size: 32px;">
+                    {% if stat.user.role == 'admin' %}👨‍💼{% elif stat.user.role == 'analyst3' %}👨‍🔬{% else %}👨‍💻{% endif %}
+                </div>
+            </div>
+
+            <div style="background: #f9fafb; padding: 12px; border-radius: 8px; margin-bottom: 16px;">
+                <div style="font-size: 12px; color: #666; margin-bottom: 4px;">📧 {{ stat.user.email }}</div>
+                <div style="font-size: 11px; color: #999;">Joined {{ stat.user.created_at.strftime('%Y-%m-%d') }}</div>
+            </div>
+
+            <!-- Workload Stats -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;">
+                <div style="text-align: center; background: #fef3f2; padding: 12px; border-radius: 8px;">
+                    <div style="font-size: 24px; font-weight: 700; color: #dc2626;">{{ stat.cim_count }}</div>
+                    <div style="font-size: 11px; color: #666; margin-top: 4px;">CIM</div>
+                </div>
+                <div style="text-align: center; background: #fff7ed; padding: 12px; border-radius: 8px;">
+                    <div style="font-size: 24px; font-weight: 700; color: #ea580c;">{{ stat.inc_count }}</div>
+                    <div style="font-size: 11px; color: #666; margin-top: 4px;">INC</div>
+                </div>
+                <div style="text-align: center; background: #f0fdf4; padding: 12px; border-radius: 8px;">
+                    <div style="font-size: 24px; font-weight: 700; color: #16a34a;">{{ stat.inv_count }}</div>
+                    <div style="font-size: 11px; color: #666; margin-top: 4px;">INV</div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+                <a href="{{ url_for('user_detail', username=stat.user.username) }}" style="flex: 1; padding: 10px; background: #667eea; color: white; text-decoration: none; text-align: center; border-radius: 6px; font-size: 14px; font-weight: 600;">
+                    View Profile
+                </a>
+                {% if session.role == 'admin' and stat.user.username != session.username %}
+                <button onclick="toggleUserStatus('{{ stat.user.username }}', {{ 'true' if stat.user.active else 'false' }})" style="padding: 10px 16px; background: {% if stat.user.active %}#fee{% else %}#efe{% endif %}; color: {% if stat.user.active %}#c33{% else %}#3c3{% endif %}; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600;">
+                    {% if stat.user.active %}⏸️{% else %}▶️{% endif %}
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Create User Modal -->
+<div id="createUserModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: 16px; padding: 32px; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto;">
+        <h2 style="margin: 0 0 24px 0; color: #333;">➕ Create New User</h2>
+        
+        <form id="createUserForm" onsubmit="createUser(event)">
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 600;">Username *</label>
+                <input type="text" id="new_username" required style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 15px;">
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 600;">Full Name *</label>
+                <input type="text" id="new_fullname" required style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 15px;">
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 600;">Email *</label>
+                <input type="email" id="new_email" required style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 15px;">
+            </div>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 600;">Role *</label>
+                <select id="new_role" required style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 15px;">
+                    <option value="">Select role...</option>
+                    <option value="analyst1">Analyst Level 1</option>
+                    <option value="analyst2">Analyst Level 2</option>
+                    <option value="analyst3">Senior Analyst</option>
+                    <option value="admin">Administrator</option>
+                </select>
+            </div>
+
+            <div style="margin-bottom: 24px;">
+                <label style="display: block; margin-bottom: 8px; color: #333; font-weight: 600;">Password *</label>
+                <input type="password" id="new_password" required minlength="6" style="width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 15px;">
+                <div style="font-size: 12px; color: #666; margin-top: 4px;">Minimum 6 characters</div>
+            </div>
+
+            <div style="display: flex; gap: 12px;">
+                <button type="submit" style="flex: 1; padding: 14px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 16px;">
+                    Create User
+                </button>
+                <button type="button" onclick="hideCreateUserModal()" style="padding: 14px 24px; background: #e5e7eb; color: #666; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 16px;">
+                    Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .user-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+    }
+
+    .role-badge {
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .role-analyst1 {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+
+    .role-analyst2 {
+        background: #e0e7ff;
+        color: #4338ca;
+    }
+
+    .role-analyst3 {
+        background: #fce7f3;
+        color: #be123c;
+    }
+
+    .role-admin {
+        background: #fef3c7;
+        color: #92400e;
+    }
+</style>
+
+<script>
+function showCreateUserModal() {
+    document.getElementById('createUserModal').style.display = 'flex';
+}
+
+function hideCreateUserModal() {
+    document.getElementById('createUserModal').style.display = 'none';
+    document.getElementById('createUserForm').reset();
+}
+
+async function createUser(event) {
+    event.preventDefault();
+    
+    const data = {
+        username: document.getElementById('new_username').value,
+        full_name: document.getElementById('new_fullname').value,
+        email: document.getElementById('new_email').value,
+        role: document.getElementById('new_role').value,
+        password: document.getElementById('new_password').value
+    };
+
+    try {
+        const response = await fetch('/api/users/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+            alert('✅ ' + result.message);
+            location.reload();
+        } else {
+            alert('❌ Error: ' + result.error);
+        }
+    } catch (error) {
+        alert('❌ Error: ' + error.message);
+    }
+}
+
+async function toggleUserStatus(username, currentStatus) {
+    const action = currentStatus ? 'deactivate' : 'activate';
+    if (!confirm(`Are you sure you want to ${action} user ${username}?`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/users/${username}/toggle-status`, {
+            method: 'POST'
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+            alert('✅ ' + result.message);
+            location.reload();
+        } else {
+            alert('❌ Error: ' + result.error);
+        }
+    } catch (error) {
+        alert('❌ Error: ' + error.message);
+    }
+}
+</script>
+{% endblock %}

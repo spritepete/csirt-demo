@@ -1,0 +1,177 @@
+{#
+  State Actions Component - v1.8.0
+  
+  Displays available state transition actions as clickable buttons.
+  
+  Usage:
+    {% include 'components/state_actions.html' with
+        available_actions=case_metadata.available_actions,
+        current_state=case.status,
+        cim_number=case.cim_number
+    %}
+  
+  Required parameters:
+    - available_actions: List of action dicts with label, icon, color, target_state/substatus
+    - current_state: Current case status (new/open/resolved/closed/hidden)
+    - cim_number: Case identifier for API calls
+  
+  Optional parameters:
+    - state_hint: Custom hint text (auto-generated if not provided)
+    - show_hints: Boolean to show/hide hints section (default: true)
+#}
+
+{% set cim_number = cim_number or case.cim_number if case else None %}
+{% set current_state = current_state or case.status if case else 'unknown' %}
+{% set available_actions = available_actions or [] %}
+{% set show_hints = show_hints if show_hints is defined else true %}
+
+{# Auto-generate hints based on current state if not provided #}
+{% if not state_hint %}
+    {% if current_state == 'new' %}
+        {% set state_hint = "💡 New cases can be opened to start work, or hidden if they're spam/duplicates." %}
+    {% elif current_state == 'open' %}
+        {% set state_hint = "💡 Working on this case? Update the substatus. Ready to close? Resolve it first." %}
+    {% elif current_state == 'resolved' %}
+        {% set state_hint = "💡 Resolved cases can be closed for archival, or reopened if more work needed." %}
+    {% elif current_state == 'closed' %}
+        {% set state_hint = "💡 This case is archived. Reopen if you need to work on it again." %}
+    {% elif current_state == 'hidden' %}
+        {% set state_hint = "💡 Hidden cases are filtered from normal view. Restore to 'new' if this was a mistake." %}
+    {% else %}
+        {% set state_hint = "💡 Select an action to change the case state." %}
+    {% endif %}
+{% endif %}
+
+<div class="state-actions-component">
+    {% if available_actions and available_actions|length > 0 %}
+    <div class="action-group">
+        <h4 style="margin: 0 0 12px 0; color: #374151; font-size: 0.95rem; font-weight: 600;">
+            ⚡ Available Actions
+        </h4>
+        
+        {% for action in available_actions %}
+        <button 
+            class="btn action-btn btn-{{ action.color or 'info' }}"
+            data-cim-number="{{ cim_number }}"
+            data-action="{{ action.action }}"
+            {% if action.target_state %}data-target-state="{{ action.target_state }}"{% endif %}
+            {% if action.target_substatus %}data-target-substatus="{{ action.target_substatus }}"{% endif %}
+            onclick="handleStateAction(this)"
+            title="{{ action.description or action.label }}"
+        >
+            <span class="icon">{{ action.icon or '▶️' }}</span>
+            <span class="label">{{ action.label }}</span>
+        </button>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="no-actions">
+        <p style="color: #6b7280; font-style: italic; margin: 0;">
+            ℹ️ No actions available for this state.
+        </p>
+    </div>
+    {% endif %}
+    
+    {% if show_hints %}
+    <div class="action-hints">
+        <p class="hint-text">
+            {{ state_hint }}
+        </p>
+    </div>
+    {% endif %}
+</div>
+
+{# Inline JavaScript for state action handling - will be moved to separate file later #}
+<script>
+/**
+ * Handle state action button click
+ * @param {HTMLButtonElement} button - The clicked action button
+ */
+async function handleStateAction(button) {
+    const cimNumber = button.dataset.cimNumber;
+    const action = button.dataset.action;
+    const targetState = button.dataset.targetState;
+    const targetSubstatus = button.dataset.targetSubstatus;
+    const label = button.querySelector('.label').textContent;
+    
+    // Validate required data
+    if (!cimNumber) {
+        alert('Error: Case number not found');
+        return;
+    }
+    
+    // Confirm critical actions (reject, close, hide)
+    const criticalActions = ['reject', 'close', 'hide', 'hidden'];
+    if (criticalActions.some(a => action.includes(a))) {
+        const confirmMsg = `⚠️ Are you sure you want to ${label.toLowerCase()}?\n\nThis action will change the case state.`;
+        if (!confirm(confirmMsg)) {
+            return;
+        }
+    }
+    
+    // Show loading state
+    button.disabled = true;
+    const originalHtml = button.innerHTML;
+    button.innerHTML = '<span class="icon">⏳</span><span class="label">Processing...</span>';
+    
+    try {
+        // Prepare request payload
+        const payload = {};
+        if (targetState) payload.new_state = targetState;
+        if (targetSubstatus) payload.new_substatus = targetSubstatus;
+        
+        // Call API to change state
+        const response = await fetch(`/api/cim/cases/${cimNumber}/change-state`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(payload)
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.message || 'State transition failed');
+        }
+        
+        const result = await response.json();
+        
+        // Success - show feedback and reload
+        button.innerHTML = '<span class="icon">✅</span><span class="label">Success!</span>';
+        
+        // Show success message
+        const successMsg = result.message || `State changed to ${targetState || targetSubstatus}`;
+        alert(`✅ ${successMsg}`);
+        
+        // Reload page to show updated state
+        setTimeout(() => {
+            window.location.reload();
+        }, 500);
+        
+    } catch (error) {
+        // Error handling
+        console.error('State transition error:', error);
+        button.disabled = false;
+        button.innerHTML = originalHtml;
+        
+        alert(`❌ Error: ${error.message}\n\nPlease try again or contact support.`);
+    }
+}
+
+/**
+ * Initialize action buttons on page load
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('State actions component loaded');
+    
+    // Add keyboard accessibility
+    document.querySelectorAll('.action-btn').forEach(button => {
+        button.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                this.click();
+            }
+        });
+    });
+});
+</script>

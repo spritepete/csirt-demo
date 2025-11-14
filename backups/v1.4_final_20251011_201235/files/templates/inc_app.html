@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}INC - Incident Management{% endblock %}
+
+{% block header %}
+<div class="header" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+    <h1>🎯 INC - Incident Management</h1>
+    <div class="subtitle">Incident Coordination & Analysis</div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2 style="color: #f59e0b;">Active Incidents</h2>
+    <div style="max-height: 700px; overflow-y: auto;">
+        {% for inc in incidents %}
+        <div style="padding: 20px; border-bottom: 2px solid #f5f5f5; cursor: pointer;" onclick="location.href='/inc/{{ inc.inc_number }}'">
+            <div style="display: flex; justify-content: space-between; align-items: start;">
+                <div style="flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 5px;">
+                        <span style="font-size: 22px; font-weight: bold; color: #f59e0b;">{{ inc.inc_number }}</span>
+                        <span style="font-size: 12px; color: #666;">
+                            🔧 {{ inc.assigned_user.full_name if inc.assigned_user else 'Unassigned' }}
+                        </span>
+                    </div>
+                    <div style="font-size: 18px; margin-top: 5px;">{{ inc.title }}</div>
+                    <div style="margin-top: 10px; font-size: 14px; color: #666;">
+                        👤 {{ inc.incident_commander }} • 
+                        ⏱️ {{ inc.created_at.strftime('%Y-%m-%d %H:%M') }}
+                    </div>
+                    <div style="margin-top: 10px;">
+                        <span style="background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; margin-right: 8px;">
+                            {{ inc.severity.upper() }}
+                        </span>
+                        <span class="badge" style="background: #dbeafe; color: #1e40af;">
+                            {{ inc.status.replace('_', ' ').title() }}
+                        </span>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 14px; color: #666;">
+                        <strong>Linked:</strong><br>
+                        📋 {{ inc.linked_cases|length }} CIM cases<br>
+                        🔍 {{ inc.linked_actions|length }} INV actions
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        
+        {% if incidents|length == 0 %}
+        <div style="padding: 40px; text-align: center; color: #999;">
+            No active incidents. Create one from CIM cases.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

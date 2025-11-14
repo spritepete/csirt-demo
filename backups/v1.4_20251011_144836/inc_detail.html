@@ -1,0 +1,583 @@
+{% extends "base.html" %}
+
+{% block title %}{{ incident.inc_number }} - INC{% endblock %}
+
+{% block header %}
+<div class="header" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+    <h1>🎯 INC - Incident Detail</h1>
+    <div class="subtitle">{{ incident.inc_number }}</div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.timeline-item { padding: 15px; border-left: 3px solid #f59e0b; margin-bottom: 15px; margin-left: 10px; position: relative; }
+.timeline-item::before { content: ''; width: 14px; height: 14px; background: #f59e0b; border-radius: 50%; position: absolute; left: -9px; top: 20px; border: 3px solid white; }
+.timeline-item.cim { border-left-color: #667eea; }
+.timeline-item.cim::before { background: #667eea; }
+.timeline-item.inv { border-left-color: #10b981; }
+.timeline-item.inv::before { background: #10b981; }
+.linked-card { padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea; }
+.modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+.modal-content { background: white; margin: 5% auto; padding: 30px; border-radius: 8px; width: 80%; max-width: 700px; max-height: 80vh; overflow-y: auto; }
+.close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+.close:hover { color: #000; }
+.case-checkbox { margin: 10px 0; padding: 15px; background: #f8f9fa; border-radius: 6px; border: 2px solid #e5e7eb; cursor: pointer; }
+.case-checkbox:hover { border-color: #667eea; background: #f0f4ff; }
+.case-checkbox input { margin-right: 10px; }
+.case-checkbox.selected { border-color: #667eea; background: #e0e7ff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; padding-bottom: 20px; border-bottom: 2px solid #f5f5f5; margin-bottom: 20px;">
+        <div>
+            <div style="font-size: 28px; font-weight: bold; color: #f59e0b;">{{ incident.inc_number }}</div>
+            <div style="font-size: 20px; margin-top: 5px;">{{ incident.title }}</div>
+        </div>
+        <div style="text-align: right;">
+            <div><strong>Created:</strong> {{ incident.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            <div><strong>Commander:</strong> {{ incident.incident_commander }}</div>
+            <div><strong>Assigned To:</strong> 
+                <span id="assignedUserDisplay">{{ incident.assigned_user.full_name if incident.assigned_user else 'Unassigned' }}</span>
+                <button class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px; margin-left: 5px;" onclick="showAssignModal()">✏️</button>
+            </div>
+            <div style="margin-top: 10px;">
+                <span class="badge" style="background: #fee2e2; color: #991b1b;">{{ incident.severity.upper() }}</span>
+                <span class="badge" style="background: #dbeafe; color: #1e40af;">{{ incident.status.replace('_', ' ').title() }}</span>
+            </div>
+        </div>
+    </div>
+    
+    <div style="background: #fffbeb; padding: 15px; border-radius: 6px; border: 2px solid #fbbf24; margin-bottom: 20px;">
+        <h3 style="font-size: 16px; margin-bottom: 10px; color: #92400e;">⚡ Quick Actions</h3>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-primary" style="background: #10b981;" onclick="showCreateInvModal()">🎯 Create INV Action</button>
+            <button class="btn btn-primary" style="background: #667eea;" onclick="showBulkReplyModal()">📧 Bulk Reply to Cases</button>
+            <button class="btn btn-primary" style="background: #f59e0b;" onclick="bulkAction('notify')">📢 Send Status Update</button>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2 style="color: #667eea;">📦 Linked CIM Cases ({{ linked_cases|length }})</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px;">
+        {% for case in linked_cases %}
+        <div class="linked-card" onclick="location.href='/cim/{{ case.cim_number }}'" style="cursor: pointer;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-weight: 600; color: #667eea;">{{ case.cim_number }}</span>
+                <span class="badge {{ case.status }}">{{ case.status.replace('_', ' ').title() }}</span>
+            </div>
+            <div style="font-size: 14px; margin-bottom: 5px;">{{ case.subject }}</div>
+            <div style="font-size: 12px; color: #666;">👤 {{ case.reporter_name or case.reporter_email }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card">
+    <h2 style="color: #10b981;">🎯 Linked INV Actions ({{ linked_actions|length }})</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px;">
+        {% for action in linked_actions %}
+        <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #10b981; cursor: pointer;" onclick="location.href='/inv/{{ action.inv_number }}'">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-weight: 600; color: #10b981;">{{ action.inv_number }}</span>
+                <span class="badge" style="background: #fef3c7; color: #92400e;">{{ action.status.replace('_', ' ').title() }}</span>
+            </div>
+            <div style="font-size: 14px; margin-bottom: 5px;">{{ action.title }}</div>
+            <div style="font-size: 12px; color: #666;">📧 {{ action.provider_name }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card">
+    <h2 style="color: #f59e0b;">📅 Unified Timeline</h2>
+    <div style="max-height: 500px; overflow-y: auto;">
+        {% for entry in timeline %}
+        <div class="timeline-item {{ entry.entry_type.split('_')[0] }}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 12px; padding: 3px 8px; border-radius: 10px; font-weight: 600; background: #fef3c7; color: #92400e;">
+                    {{ entry.entry_type.replace('_', ' ').title() }}
+                </span>
+                <span style="font-size: 12px; color: #666;">{{ entry.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+            <div style="font-size: 14px; line-height: 1.5;">
+                {{ entry.icon }} {{ entry.description }}
+                {% if entry.actor %}
+                <br><small>By: {{ entry.actor }}</small>
+                {% endif %}
+                {% if entry.bulk_reply_id %}
+                <br><small style="color: #667eea;">🔗 Bulk Reply ID: {{ entry.bulk_reply_id }}</small>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Create INV Modal -->
+<div id="createInvModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeCreateInvModal()">&times;</span>
+        <h2 style="color: #10b981;">🎯 Create INV Investigation</h2>
+        <p style="color: #666; margin-bottom: 20px;">Create a new investigation action from this incident</p>
+        
+        <form id="createInvForm" onsubmit="createInvAction(event)">
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Action Type:</label>
+                <select id="inv_action_type" class="form-control" required>
+                    <option value="abuse_report_takedown">Abuse Report / Takedown</option>
+                    <option value="domain_suspension">Domain Suspension</option>
+                    <option value="csirt_coordination">CSIRT Coordination</option>
+                </select>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Title:</label>
+                <input type="text" id="inv_title" class="form-control" value="Takedown action for {{ incident.inc_number }}" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Target Asset:</label>
+                <input type="text" id="inv_target_asset" class="form-control" placeholder="e.g., malicious.com or 1.2.3.4" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Provider Name:</label>
+                <input type="text" id="inv_provider_name" class="form-control" placeholder="e.g., CloudFlare" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Provider Contact:</label>
+                <input type="email" id="inv_provider_contact" class="form-control" placeholder="abuse@provider.com" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Assign To:</label>
+                <select id="inv_assign_to" class="form-control">
+                    <option value="">-- Unassigned --</option>
+                </select>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Description:</label>
+                <textarea id="inv_description" class="form-control" rows="4" placeholder="Investigation description...">Investigation triggered from {{ incident.inc_number }}</textarea>
+            </div>
+            
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn" onclick="closeCreateInvModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" style="background: #10b981;">Create Investigation</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bulk Reply Modal -->
+<div id="bulkReplyModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeBulkReplyModal()">&times;</span>
+        <h2 style="color: #667eea;">📧 Bulk Reply to CIM Cases</h2>
+        <p style="color: #666; margin-bottom: 20px;">Select cases and compose a message to send to reporters</p>
+        
+        <div id="caseSelectionStep">
+            <div style="margin-bottom: 15px; padding: 10px; background: #f0f4ff; border-radius: 6px; border-left: 3px solid #667eea;">
+                <strong>Step 1:</strong> Select cases to send bulk reply
+                <div style="margin-top: 10px;">
+                    <button class="btn" style="font-size: 12px; padding: 5px 10px;" onclick="selectAllCases()">Select All</button>
+                    <button class="btn" style="font-size: 12px; padding: 5px 10px;" onclick="selectNoneCases()">Select None</button>
+                    <span id="selectedCount" style="margin-left: 15px; color: #667eea; font-weight: 600;">0 selected</span>
+                </div>
+            </div>
+            
+            <div id="casesList" style="max-height: 300px; overflow-y: auto; margin-bottom: 20px;">
+                <!-- Cases will be loaded here -->
+            </div>
+            
+            <button class="btn btn-primary" onclick="proceedToMessageComposition()" style="background: #667eea; width: 100%;">
+                Next: Compose Message →
+            </button>
+        </div>
+        
+        <div id="messageCompositionStep" style="display: none;">
+            <div style="margin-bottom: 15px; padding: 10px; background: #f0f4ff; border-radius: 6px; border-left: 3px solid #667eea;">
+                <strong>Step 2:</strong> Compose message
+                <button class="btn" style="font-size: 12px; padding: 5px 10px; float: right;" onclick="backToCaseSelection()">← Back to Selection</button>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Message Subject:</label>
+                <input type="text" id="bulk_message_subject" class="form-control" value="Update from CSIRT Team" required>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Template:</label>
+                <select id="message_template" class="form-control" onchange="applyTemplate()">
+                    <option value="">-- Select template --</option>
+                    <option value="status_update">Status Update</option>
+                    <option value="request_info">Request Additional Information</option>
+                    <option value="resolution">Resolution Notice</option>
+                </select>
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 5px; font-weight: 600;">Message Body:</label>
+                <textarea id="bulk_message_body" class="form-control" rows="8" placeholder="Type your message here..." required></textarea>
+            </div>
+            
+            <div style="background: #fef3c7; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+                <strong>Preview:</strong>
+                <div id="bulkPreview" style="margin-top: 10px; font-size: 14px;"></div>
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                <button class="btn" onclick="closeBulkReplyModal()" style="flex: 1;">Cancel</button>
+                <button class="btn btn-primary" onclick="executeBulkReply()" style="background: #667eea; flex: 2;">Send to <span id="finalCount">0</span> Cases</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Assignment Modal -->
+<div id="assignModal" class="modal">
+    <div class="modal-content" style="max-width: 500px;">
+        <span class="close" onclick="closeAssignModal()">&times;</span>
+        <h2 style="color: #f59e0b;">Change Assignment</h2>
+        <p style="color: #666; margin-bottom: 20px;">Assign this incident to a team member</p>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: 600;">Assign To:</label>
+            <select id="assignUser" class="form-control" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                <option value="">-- Unassigned --</option>
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button type="button" class="btn" onclick="closeAssignModal()">Cancel</button>
+            <button type="button" class="btn btn-primary" style="background: #f59e0b;" onclick="changeAssignment()">Assign</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedCases = [];
+let availableCases = [];
+
+function bulkAction(type) {
+    if (!confirm(`Execute bulk action: ${type}?`)) return;
+    
+    fetch('/api/inc/{{ incident.inc_number }}/bulk-action', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action_type: type, analyst: 'Manual'})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert(`Bulk action completed on ${data.cases_affected} cases`);
+            location.reload();
+        }
+    });
+}
+
+// ========== Create INV Functions ==========
+function showCreateInvModal() {
+    document.getElementById('createInvModal').style.display = 'block';
+    loadUsersForInvAssignment();
+}
+
+function closeCreateInvModal() {
+    document.getElementById('createInvModal').style.display = 'none';
+}
+
+function loadUsersForInvAssignment() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('inv_assign_to');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                select.innerHTML += `<option value="${user.username}">${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+
+function createInvAction(event) {
+    event.preventDefault();
+    
+    const data = {
+        action_type: document.getElementById('inv_action_type').value,
+        title: document.getElementById('inv_title').value,
+        target_asset: document.getElementById('inv_target_asset').value,
+        provider_name: document.getElementById('inv_provider_name').value,
+        provider_contact: document.getElementById('inv_provider_contact').value,
+        description: document.getElementById('inv_description').value,
+        assigned_to: document.getElementById('inv_assign_to').value || null,
+        analyst: 'Manual'
+    };
+    
+    fetch('/api/inc/{{ incident.inc_number }}/create-inv', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            alert(`Investigation ${result.inv_number} created successfully!`);
+            window.location.href = result.redirect;
+        } else {
+            alert('Error creating investigation: ' + (result.error || 'Unknown error'));
+        }
+    })
+    .catch(err => alert('Error: ' + err));
+}
+
+// ========== Bulk Reply Functions ==========
+function showBulkReplyModal() {
+    document.getElementById('bulkReplyModal').style.display = 'block';
+    loadCasesForBulkReply();
+}
+
+function closeBulkReplyModal() {
+    document.getElementById('bulkReplyModal').style.display = 'none';
+    selectedCases = [];
+}
+
+function loadCasesForBulkReply() {
+    fetch('/api/inc/{{ incident.inc_number }}/prepare-bulk-reply')
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            availableCases = data.cases;
+            renderCasesList();
+        }
+    })
+    .catch(err => alert('Error loading cases: ' + err));
+}
+
+function renderCasesList() {
+    const container = document.getElementById('casesList');
+    if (availableCases.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: #666;">No cases available for bulk reply</p>';
+        return;
+    }
+    
+    container.innerHTML = availableCases.map(c => `
+        <div class="case-checkbox ${selectedCases.includes(c.cim_number) ? 'selected' : ''}" 
+             onclick="toggleCase('${c.cim_number}')">
+            <input type="checkbox" ${selectedCases.includes(c.cim_number) ? 'checked' : ''} 
+                   onchange="toggleCase('${c.cim_number}')">
+            <strong>${c.cim_number}</strong> - ${c.subject}
+            <br><small style="color: #666;">👤 ${c.reporter_name || c.reporter_email} | Status: ${c.status}</small>
+        </div>
+    `).join('');
+    
+    updateSelectedCount();
+}
+
+function toggleCase(cimNumber) {
+    if (selectedCases.includes(cimNumber)) {
+        selectedCases = selectedCases.filter(c => c !== cimNumber);
+    } else {
+        selectedCases.push(cimNumber);
+    }
+    renderCasesList();
+}
+
+function selectAllCases() {
+    selectedCases = availableCases.map(c => c.cim_number);
+    renderCasesList();
+}
+
+function selectNoneCases() {
+    selectedCases = [];
+    renderCasesList();
+}
+
+function updateSelectedCount() {
+    document.getElementById('selectedCount').textContent = `${selectedCases.length} selected`;
+    document.getElementById('finalCount').textContent = selectedCases.length;
+}
+
+function proceedToMessageComposition() {
+    if (selectedCases.length === 0) {
+        alert('Please select at least one case');
+        return;
+    }
+    
+    document.getElementById('caseSelectionStep').style.display = 'none';
+    document.getElementById('messageCompositionStep').style.display = 'block';
+    updateBulkPreview();
+}
+
+function backToCaseSelection() {
+    document.getElementById('messageCompositionStep').style.display = 'none';
+    document.getElementById('caseSelectionStep').style.display = 'block';
+}
+
+function applyTemplate() {
+    const template = document.getElementById('message_template').value;
+    const templates = {
+        'status_update': `Dear Reporter,
+
+We are writing to update you on the status of your reported security incident.
+
+Our team has been actively investigating the issue and we have made significant progress. The incident has been escalated to our coordination team and we are taking appropriate actions.
+
+We will continue to keep you informed of any developments.
+
+Best regards,
+CSIRT Team`,
+        'request_info': `Dear Reporter,
+
+Thank you for your report. We are investigating the incident and require additional information to proceed.
+
+Could you please provide:
+- Additional details about when the incident occurred
+- Any relevant screenshots or evidence
+- Impact assessment on your systems
+
+Your cooperation is greatly appreciated.
+
+Best regards,
+CSIRT Team`,
+        'resolution': `Dear Reporter,
+
+We are pleased to inform you that the security incident you reported has been resolved.
+
+Our team has completed the investigation and taken necessary remediation actions. The threat has been neutralized and appropriate measures have been implemented.
+
+Thank you for your vigilance and cooperation.
+
+Best regards,
+CSIRT Team`
+    };
+    
+    if (template && templates[template]) {
+        document.getElementById('bulk_message_body').value = templates[template];
+        updateBulkPreview();
+    }
+}
+
+function updateBulkPreview() {
+    const subject = document.getElementById('bulk_message_subject').value || 'Update from CSIRT Team';
+    const body = document.getElementById('bulk_message_body').value || '(No message)';
+    document.getElementById('bulkPreview').innerHTML = `
+        <strong>Subject:</strong> ${subject}<br>
+        <strong>Will be sent to:</strong> ${selectedCases.length} reporter(s)<br>
+        <strong>Message preview:</strong><br>
+        <div style="background: white; padding: 10px; margin-top: 10px; border-radius: 4px; white-space: pre-wrap;">${body.substring(0, 200)}${body.length > 200 ? '...' : ''}</div>
+    `;
+}
+
+// Update preview when typing
+document.addEventListener('DOMContentLoaded', function() {
+    const subjectInput = document.getElementById('bulk_message_subject');
+    const bodyInput = document.getElementById('bulk_message_body');
+    if (subjectInput) subjectInput.addEventListener('input', updateBulkPreview);
+    if (bodyInput) bodyInput.addEventListener('input', updateBulkPreview);
+});
+
+function executeBulkReply() {
+    if (selectedCases.length === 0) {
+        alert('No cases selected');
+        return;
+    }
+    
+    const subject = document.getElementById('bulk_message_subject').value;
+    const body = document.getElementById('bulk_message_body').value;
+    
+    if (!body.trim()) {
+        alert('Please enter a message');
+        return;
+    }
+    
+    if (!confirm(`Send this message to ${selectedCases.length} reporter(s)?`)) {
+        return;
+    }
+    
+    const data = {
+        selected_cases: selectedCases,
+        message_subject: subject,
+        message_body: body,
+        analyst: 'Manual'
+    };
+    
+    fetch('/api/inc/{{ incident.inc_number }}/execute-bulk-reply', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            alert(`Bulk reply sent successfully!\n\nSent to: ${result.success_count} of ${result.total_selected} cases\nBulk Reply ID: ${result.bulk_reply_id}`);
+            closeBulkReplyModal();
+            location.reload();
+        } else {
+            alert('Error sending bulk reply: ' + (result.error || 'Unknown error'));
+        }
+    })
+    .catch(err => alert('Error: ' + err));
+}
+
+// Close modals when clicking outside
+window.onclick = function(event) {
+    const invModal = document.getElementById('createInvModal');
+    const bulkModal = document.getElementById('bulkReplyModal');
+    const assignModal = document.getElementById('assignModal');
+    if (event.target == invModal) closeCreateInvModal();
+    if (event.target == bulkModal) closeBulkReplyModal();
+    if (event.target == assignModal) closeAssignModal();
+}
+
+function showAssignModal() {
+    document.getElementById('assignModal').classList.add('active');
+    document.getElementById('assignModal').style.display = 'block';
+    loadUsersForAssignment();
+}
+function closeAssignModal() {
+    document.getElementById('assignModal').style.display = 'none';
+}
+function loadUsersForAssignment() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('assignUser');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                const selected = '{{ incident.assigned_to }}' === user.username ? ' selected' : '';
+                select.innerHTML += `<option value="${user.username}"${selected}>${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+function changeAssignment() {
+    const username = document.getElementById('assignUser').value;
+    
+    fetch('/api/inc/{{ incident.inc_number }}/assign', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: username || null, actor: 'Manual'})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('assignedUserDisplay').textContent = data.assigned_user_name || 'Unassigned';
+            closeAssignModal();
+            alert('Assignment updated successfully!');
+            // Reload to show timeline entry
+            setTimeout(() => location.reload(), 1000);
+        }
+    })
+    .catch(err => {
+        alert('Error updating assignment');
+        console.error(err);
+    });
+}
+</script>
+{% endblock %}

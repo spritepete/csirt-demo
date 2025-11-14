@@ -1,0 +1,49 @@
+flowchart TD
+    Start([Analyst Selects<br/>Multiple Tickets]) --> ShowModal[Display Bulk Action Modal:<br/>- Message template<br/>- Preview selected tickets<br/>- Checkbox: Include RESOLVED]
+    
+    ShowModal --> ValidateSelection{Tickets<br/>selected?}
+    
+    ValidateSelection -->|No| Error[❌ Error: No tickets selected]
+    Error --> End1([End])
+    
+    ValidateSelection -->|Yes| GetInput[Get User Input:<br/>- Message text<br/>- include_resolved flag]
+    
+    GetInput --> InitCounters[Initialize Counters:<br/>success_count = 0<br/>failed_count = 0<br/>results = []]
+    
+    InitCounters --> LoopStart{For Each<br/>Ticket ID}
+    
+    LoopStart -->|Next| FetchTicket[Fetch Ticket Object]
+    
+    FetchTicket --> CheckState{State Valid?}
+    
+    CheckState -->|OPEN| AllowedOpen[✅ Allowed]
+    CheckState -->|RESOLVED<br/>+ flag=true| AllowedResolved[✅ Allowed]
+    CheckState -->|NEW| SkipNew[❌ Skip: Cannot respond to NEW<br/>Reason: No owner assigned]
+    CheckState -->|RESOLVED<br/>+ flag=false| SkipResolved[❌ Skip: RESOLVED excluded<br/>By user preference]
+    CheckState -->|HIDDEN| SkipHidden[❌ Skip: Ticket is hidden]
+    
+    AllowedOpen --> SendResponse[Call send_response_to_reporter<br/>ticket_id, analyst_id, message]
+    AllowedResolved --> SendResponse
+    
+    SendResponse --> CheckResult{Success?}
+    
+    CheckResult -->|Yes| IncrementSuccess[success_count++<br/>Add to success list]
+    CheckResult -->|No| IncrementFailed[failed_count++<br/>Add to failed list with reason]
+    
+    SkipNew --> IncrementFailed
+    SkipResolved --> IncrementFailed
+    SkipHidden --> IncrementFailed
+    
+    IncrementSuccess --> LoopEnd{More<br/>Tickets?}
+    IncrementFailed --> LoopEnd
+    
+    LoopEnd -->|Yes| LoopStart
+    LoopEnd -->|No| ShowResults[Display Results:<br/>- Total processed<br/>- Success count<br/>- Failed count<br/>- Detailed list per ticket]
+    
+    ShowResults --> LogBulk[Log Audit Trail:<br/>Action: BULK_RESPONSE<br/>Success: N<br/>Failed: M]
+    
+    LogBulk --> End2([Complete])
+    
+    style SendResponse fill:#81c784
+    style IncrementSuccess fill:#66bb6a,color:#fff
+    style IncrementFailed fill:#ffcdd2

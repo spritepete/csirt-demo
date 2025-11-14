@@ -1,0 +1,25 @@
+flowchart TD
+    Start([Analyst Clicks REJECT]) --> ShowForm[Display Modal: Comment field mandatory, Checkbox Send reply to reporter]
+    
+    ShowForm --> ValidateInput{Comment provided?}
+    
+    ValidateInput -->|Empty| Error[Error: Comment is mandatory]
+    Error --> ShowForm
+    
+    ValidateInput -->|Provided| CheckReply{Send reply?}
+    
+    CheckReply -->|Yes| SendEmail[Send Email to Reporter: Subject Re with ticket_id, Body comment, From analyst]
+    CheckReply -->|No| SkipEmail[Skip email notification]
+    
+    SendEmail --> MarkHidden[Update Ticket: is_hidden = true, rejection_comment = comment, rejected_by = analyst_id, rejected_at = now]
+    
+    SkipEmail --> MarkHidden
+    
+    MarkHidden --> LogReject[Log Audit Trail: Action REJECT, Comment comment, Reply sent yes or no]
+    
+    LogReject --> SaveDB[(Commit to Database)]
+    SaveDB --> RemoveUI[Remove from Active Views: NEW queue, My Tickets, All queues]
+    RemoveUI --> Success([Success: Ticket Hidden])
+    
+    style MarkHidden fill:#ffcdd2
+    style Success fill:#66bb6a,color:#fff

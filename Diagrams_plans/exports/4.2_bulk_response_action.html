@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>4.2 Bulk Response Action - Flow Diagram</title>
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ 
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-top: 0;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .mermaid {
+            background: white;
+            padding: 20px;
+            border-radius: 4px;
+        }
+        .instructions {
+            margin-top: 30px;
+            padding: 20px;
+            background: #e3f2fd;
+            border-radius: 4px;
+            border-left: 4px solid #2196f3;
+        }
+        .instructions h3 {
+            margin-top: 0;
+            color: #1976d2;
+        }
+        .instructions code {
+            background: #fff;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>4.2 Bulk Response Action</h1>
+        <p class="subtitle">CSIRT Email Ticketing System - Bulk Operations Flow</p>
+        
+        <div class="mermaid">
+flowchart TD
+    Start([Analyst Selects Multiple Tickets]) --> ShowModal[Display Bulk Action Modal: Message template, Preview selected tickets, Checkbox Include RESOLVED]
+    
+    ShowModal --> ValidateSelection{Tickets selected?}
+    
+    ValidateSelection -->|No| Error[Error: No tickets selected]
+    Error --> End1([End])
+    
+    ValidateSelection -->|Yes| GetInput[Get User Input: Message text, include_resolved flag]
+    
+    GetInput --> InitCounters[Initialize Counters: success_count = 0, failed_count = 0, results empty]
+    
+    InitCounters --> LoopStart{For Each Ticket ID}
+    
+    LoopStart -->|Next| FetchTicket[Fetch Ticket Object]
+    
+    FetchTicket --> CheckState{State Valid?}
+    
+    CheckState -->|OPEN| AllowedOpen[Allowed]
+    CheckState -->|RESOLVED and flag true| AllowedResolved[Allowed]
+    CheckState -->|NEW| SkipNew[Skip: Cannot respond to NEW - No owner assigned]
+    CheckState -->|RESOLVED and flag false| SkipResolved[Skip: RESOLVED excluded by user preference]
+    CheckState -->|HIDDEN| SkipHidden[Skip: Ticket is hidden]
+    
+    AllowedOpen --> SendResponse[Call send_response_to_reporter with ticket_id, analyst_id, message]
+    AllowedResolved --> SendResponse
+    
+    SendResponse --> CheckResult{Success?}
+    
+    CheckResult -->|Yes| IncrementSuccess[success_count increment, Add to success list]
+    CheckResult -->|No| IncrementFailed[failed_count increment, Add to failed list with reason]
+    
+    SkipNew --> IncrementFailed
+    SkipResolved --> IncrementFailed
+    SkipHidden --> IncrementFailed
+    
+    IncrementSuccess --> LoopEnd{More Tickets?}
+    IncrementFailed --> LoopEnd
+    
+    LoopEnd -->|Yes| LoopStart
+    LoopEnd -->|No| ShowResults[Display Results: Total processed, Success count, Failed count, Detailed list per ticket]
+    
+    ShowResults --> LogBulk[Log Audit Trail: Action BULK_RESPONSE, Success N, Failed M]
+    
+    LogBulk --> End2([Complete])
+    
+    style SendResponse fill:#81c784
+    style IncrementSuccess fill:#66bb6a,color:#fff
+    style IncrementFailed fill:#ffcdd2
+        </div>
+
+        <div class="instructions">
+            <h3>📸 How to Export</h3>
+            <p><strong>Option 1: Screenshot (Recommended)</strong></p>
+            <ul>
+                <li>macOS: Press <code>Cmd+Shift+4</code> and select the diagram area</li>
+                <li>Windows: Press <code>Win+Shift+S</code> and select the diagram area</li>
+            </ul>
+            
+            <p><strong>Option 2: Browser Export</strong></p>
+            <ul>
+                <li>Right-click on diagram → "Save image as..."</li>
+                <li>Or use browser's print to PDF feature</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,26 @@
+flowchart TD
+    Start([Analyst Clicks CLOSE]) --> ShowModal[Display Modal: Resolution comment field, Summary or Notes optional]
+    
+    ShowModal --> GetTicket[Fetch Ticket Object]
+    
+    GetTicket --> ValidateState{state equal OPEN?}
+    
+    ValidateState -->|No| Error[Error: Can only close OPEN tickets]
+    Error --> End1([End with Error])
+    
+    ValidateState -->|Yes| ValidateOwner{Optional Check: owner equal analyst_id?}
+    
+    ValidateOwner -->|No| Error2[Error: Only owner can close Use STEAL first]
+    Error2 --> End2([End with Error])
+    
+    ValidateOwner -->|Yes| UpdateTicket[Update Ticket: state = RESOLVED, substatus = null, resolved_at = now, resolution_comment, updated_at = now]
+    
+    UpdateTicket --> LogClose[Log Audit Trail: Action CLOSE, By analyst_id, Resolution comment]
+    
+    LogClose --> SaveDB[(Commit to Database)]
+    SaveDB --> RemoveQueue[Remove from Active Queues: Move to Resolved view]
+    RemoveQueue --> UpdateMetrics[Update Metrics: Avg resolution time, Analyst performance, SLA compliance]
+    UpdateMetrics --> Success([Success: Ticket Resolved])
+    
+    style UpdateTicket fill:#f0f4c3
+    style Success fill:#66bb6a,color:#fff

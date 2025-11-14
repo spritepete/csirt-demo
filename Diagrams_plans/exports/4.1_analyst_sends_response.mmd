@@ -1,0 +1,32 @@
+flowchart TD
+    Start([Analyst Composes Response]) --> GetTicket[Fetch Ticket Object]
+    
+    GetTicket --> ValidateState{state in<br/>[NEW, OPEN]?}
+    
+    ValidateState -->|No| Error[❌ Error: Invalid state<br/>Cannot respond to RESOLVED/HIDDEN]
+    Error --> End1([End with Error])
+    
+    ValidateState -->|Yes| ComposeEmail[Prepare Email:<br/>To: reporter_email<br/>Subject: Re: subject [ticket_id]<br/>Body: response<br/>From: analyst_email]
+    
+    ComposeEmail --> SendSMTP[Send via SMTP Gateway]
+    
+    SendSMTP --> CheckSuccess{Email Sent?}
+    
+    CheckSuccess -->|Failed| Error2[❌ Error: SMTP failure<br/>Log error, retry logic]
+    Error2 --> End2([End with Error])
+    
+    CheckSuccess -->|Success| AppendThread[Append to Thread:<br/>- From: analyst<br/>- To: reporter<br/>- Content<br/>- Timestamp<br/>- Type: OUTBOUND]
+    
+    AppendThread --> UpdateSubstatus[Update Ticket:<br/>- substatus = AWAITING_REPORTER<br/>- substatus_changed_at = now<br/>- updated_at = now]
+    
+    UpdateSubstatus --> StartTimer[Start 24h Timer<br/>For color change:<br/>🟢 Green → 🟡 Yellow]
+    
+    StartTimer --> LogResponse[Log Audit Trail:<br/>Action: RESPONSE_SENT<br/>By: analyst_id]
+    
+    LogResponse --> SaveDB[(Commit to Database)]
+    SaveDB --> UpdateUI[Update UI:<br/>- Set color: 🟢 Green<br/>- Move to AWAITING_REPORTER section]
+    UpdateUI --> Success([✅ Success])
+    
+    style UpdateSubstatus fill:#a5d6a7
+    style StartTimer fill:#a5d6a7
+    style Success fill:#66bb6a,color:#fff

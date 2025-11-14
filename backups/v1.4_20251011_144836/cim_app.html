@@ -1,0 +1,506 @@
+{% extends "base.html" %}
+
+{% block title %}CIM - Case Management{% endblock %}
+
+{% block header %}
+<div class="header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+    <h1>📋 CIM - Case Management</h1>
+    <div class="subtitle">Internal Reporter Communication & Case Tracking</div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.modal { 
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;
+}
+.modal.active { display: flex; }
+.modal-content { background: white; padding: 30px; border-radius: 8px; max-width: 600px; width: 90%; }
+input, textarea, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-family: inherit; margin-bottom: 15px; }
+
+/* v1.4: Action buttons styling */
+.action-btn {
+    padding: 6px 16px;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-width: 70px;
+}
+.action-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+.action-btn:active { transform: translateY(0); }
+.action-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-take { background: #5a9fd4; color: white; }
+.btn-take:hover { background: #4a8fc4; }
+
+.btn-reject { background: #ff6b6b; color: white; }
+.btn-reject:hover { background: #ee5a5a; }
+
+.btn-steal { background: #5a9fd4; color: white; }
+.btn-steal:hover { background: #4a8fc4; }
+
+.owner-cell { font-weight: 600; color: #555; }
+.owner-cell.nobody { color: #999; font-style: italic; }
+
+/* Loading spinner */
+.spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #667eea;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 5px;
+}
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Toast notification */
+.toast {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    background: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    min-width: 250px;
+}
+.toast.show { display: flex; animation: slideIn 0.3s ease; }
+.toast.success { border-left: 4px solid #51cf66; }
+.toast.error { border-left: 4px solid #ff6b6b; }
+@keyframes slideIn {
+    from { transform: translateX(400px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+/* Filter checkbox */
+.filter-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    margin-bottom: 15px;
+}
+.filter-container input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+.filter-container label {
+    margin: 0;
+    cursor: pointer;
+    user-select: none;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px;">
+    <div>
+        <div class="card">
+            <h2 style="color: #667eea;">Statistics</h2>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 15px;">
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea;">
+                    <div style="font-size: 28px; font-weight: bold; color: #667eea;">{{ stats.open_cases }}</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Open Cases</div>
+                </div>
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea;">
+                    <div style="font-size: 28px; font-weight: bold; color: #667eea;">{{ stats.awaiting_response }}</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Awaiting Response</div>
+                </div>
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea;">
+                    <div style="font-size: 28px; font-weight: bold; color: #667eea;">{{ stats.this_month }}</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">This Month</div>
+                </div>
+                <div style="padding: 15px; background: #f8f9fa; border-radius: 6px; border-left: 3px solid #667eea;">
+                    <div style="font-size: 28px; font-weight: bold; color: #667eea;">{{ stats.total_cases }}</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 5px;">Total Cases</div>
+                </div>
+            </div>
+            <div style="margin-top: 20px;">
+                <button class="btn btn-primary" style="width: 100%;" onclick="showNewCaseModal()">➕ Create New Case</button>
+            </div>
+        </div>
+    </div>
+    
+    <div>
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h2 style="color: #667eea; margin: 0;">Active Cases</h2>
+                <div style="font-size: 13px; color: #666;">
+                    Showing {{ stats.showing_count }} of {{ stats.total_cases }} cases
+                </div>
+            </div>
+            
+            <!-- v1.4: Filter -->
+            <div class="filter-container">
+                <input type="checkbox" id="hideTakenFilter" 
+                       {% if stats.hide_taken %}checked{% endif %}
+                       onchange="toggleHideTaken(this.checked)">
+                <label for="hideTakenFilter">Hide Taken Cases</label>
+            </div>
+            
+            <div style="max-height: 600px; overflow-y: auto;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead style="position: sticky; top: 0; background: white; border-bottom: 2px solid #eee;">
+                        <tr style="text-align: left;">
+                            <th style="padding: 12px 8px; font-size: 13px; color: #666;">Case</th>
+                            <th style="padding: 12px 8px; font-size: 13px; color: #666;">Status</th>
+                            <th style="padding: 12px 8px; font-size: 13px; color: #666;">Owner</th>
+                            <th style="padding: 12px 8px; font-size: 13px; color: #666; text-align: center;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for case in cases %}
+                        <tr style="border-bottom: 1px solid #eee;" id="case-row-{{ case.cim_number }}">
+                            <td style="padding: 15px 8px;">
+                                <div style="cursor: pointer;" onclick="location.href='/cim/{{ case.cim_number }}'">
+                                    <div style="font-weight: 600; color: #667eea; margin-bottom: 5px;">{{ case.cim_number }}</div>
+                                    <div style="font-size: 14px; margin-bottom: 5px;">{{ case.subject }}</div>
+                                    <div style="font-size: 12px; color: #666;">
+                                        👤 {{ case.reporter_name or case.reporter_email }} • 
+                                        ⏱️ {{ case.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                        {% if case.linked_inc %}• 🔗 {{ case.linked_inc }}{% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="padding: 15px 8px;">
+                                <span class="badge {{ case.status }}">{{ case.status.replace('_', ' ').title() }}</span>
+                            </td>
+                            <td style="padding: 15px 8px;">
+                                <span class="owner-cell {% if not case.owner_name %}nobody{% endif %}" id="owner-{{ case.cim_number }}">
+                                    {{ case.owner_name or 'nobody' }}
+                                </span>
+                            </td>
+                            <td style="padding: 15px 8px; text-align: center;">
+                                <div id="action-{{ case.cim_number }}">
+                                    {% if not case.assigned_to %}
+                                        <!-- Case is unassigned: Show Take button -->
+                                        <button class="action-btn btn-take" 
+                                                onclick="takeCase('{{ case.cim_number }}')">
+                                            Take
+                                        </button>
+                                    {% elif case.assigned_to == session.get('username') %}
+                                        <!-- Current user owns the case: Show Reject button -->
+                                        <button class="action-btn btn-reject" 
+                                                onclick="rejectCase('{{ case.cim_number }}')">
+                                            Reject
+                                        </button>
+                                    {% else %}
+                                        <!-- Another user owns the case: Show Steal button -->
+                                        <button class="action-btn btn-steal" 
+                                                onclick="stealCase('{{ case.cim_number }}')">
+                                            Steal
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast notification -->
+<div id="toast" class="toast">
+    <span id="toast-icon"></span>
+    <span id="toast-message"></span>
+</div>
+
+<!-- New Case Modal -->
+<div id="newCaseModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-bottom: 20px;">Create New CIM Case</h2>
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Reporter Email *</label>
+        <input type="email" id="reporterEmail" placeholder="reporter@company.com" required>
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Reporter Name</label>
+        <input type="text" id="reporterName" placeholder="John Smith">
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Subject *</label>
+        <input type="text" id="caseSubject" placeholder="Brief description of the incident" required>
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Initial Report</label>
+        <textarea id="initialReport" rows="4" placeholder="Detailed description..."></textarea>
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Priority</label>
+        <select id="casePriority">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+        </select>
+        
+        <label style="font-size: 12px; font-weight: 600; color: #666;">Assign To</label>
+        <select id="assignedTo">
+            <option value="">-- Unassigned --</option>
+        </select>
+        
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <button class="btn btn-primary" onclick="createCase()">Create Case</button>
+            <button class="btn btn-secondary" onclick="closeNewCaseModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ==================== v1.4: Case Action Functions ====================
+
+// Get current username from session
+const currentUsername = '{{ session.get("username", "") }}';
+
+function takeCase(cimNumber) {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+    
+    // Confirmation
+    if (!confirm(`Take ownership of ${cimNumber}?`)) return;
+    
+    // Show loading state
+    const actionDiv = document.getElementById(`action-${cimNumber}`);
+    const originalHTML = actionDiv.innerHTML;
+    actionDiv.innerHTML = '<span class="spinner"></span> Taking...';
+    
+    fetch(`/api/cim/cases/${cimNumber}/take`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: currentUsername})
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            showToast(`Successfully took ${cimNumber}`, 'success');
+            updateCaseRow(cimNumber, result.owner_name, 'reject');
+        } else {
+            throw new Error(result.error || 'Failed to take case');
+        }
+    })
+    .catch(error => {
+        showToast(error.message, 'error');
+        actionDiv.innerHTML = originalHTML;
+    });
+}
+
+function rejectCase(cimNumber) {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+    
+    // Confirmation
+    if (!confirm(`Reject ${cimNumber}? This will make it available for others to take.`)) return;
+    
+    // Show loading state
+    const actionDiv = document.getElementById(`action-${cimNumber}`);
+    const originalHTML = actionDiv.innerHTML;
+    actionDiv.innerHTML = '<span class="spinner"></span> Rejecting...';
+    
+    fetch(`/api/cim/cases/${cimNumber}/reject`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: currentUsername})
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            showToast(`Successfully rejected ${cimNumber}`, 'success');
+            updateCaseRow(cimNumber, 'nobody', 'take');
+        } else {
+            throw new Error(result.error || 'Failed to reject case');
+        }
+    })
+    .catch(error => {
+        showToast(error.message, 'error');
+        actionDiv.innerHTML = originalHTML;
+    });
+}
+
+function stealCase(cimNumber) {
+    if (!currentUsername) {
+        showToast('Please log in first', 'error');
+        return;
+    }
+    
+    // Get current owner for confirmation message
+    const ownerSpan = document.getElementById(`owner-${cimNumber}`);
+    const currentOwner = ownerSpan.textContent.trim();
+    
+    // Confirmation
+    if (!confirm(`Steal ${cimNumber} from ${currentOwner}?`)) return;
+    
+    // Show loading state
+    const actionDiv = document.getElementById(`action-${cimNumber}`);
+    const originalHTML = actionDiv.innerHTML;
+    actionDiv.innerHTML = '<span class="spinner"></span> Stealing...';
+    
+    fetch(`/api/cim/cases/${cimNumber}/steal`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: currentUsername})
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            showToast(`Successfully stole ${cimNumber} from ${result.previous_owner_name}`, 'success');
+            updateCaseRow(cimNumber, result.new_owner_name, 'reject');
+        } else {
+            throw new Error(result.error || 'Failed to steal case');
+        }
+    })
+    .catch(error => {
+        showToast(error.message, 'error');
+        actionDiv.innerHTML = originalHTML;
+    });
+}
+
+function updateCaseRow(cimNumber, ownerName, buttonType) {
+    // Update owner display
+    const ownerSpan = document.getElementById(`owner-${cimNumber}`);
+    ownerSpan.textContent = ownerName;
+    
+    if (ownerName === 'nobody') {
+        ownerSpan.className = 'owner-cell nobody';
+    } else {
+        ownerSpan.className = 'owner-cell';
+    }
+    
+    // Update action button
+    const actionDiv = document.getElementById(`action-${cimNumber}`);
+    
+    if (buttonType === 'take') {
+        actionDiv.innerHTML = `
+            <button class="action-btn btn-take" onclick="takeCase('${cimNumber}')">
+                Take
+            </button>
+        `;
+    } else if (buttonType === 'reject') {
+        actionDiv.innerHTML = `
+            <button class="action-btn btn-reject" onclick="rejectCase('${cimNumber}')">
+                Reject
+            </button>
+        `;
+    } else if (buttonType === 'steal') {
+        actionDiv.innerHTML = `
+            <button class="action-btn btn-steal" onclick="stealCase('${cimNumber}')">
+                Steal
+            </button>
+        `;
+    }
+    
+    // If filter is active and case is now taken, hide the row
+    const hideTaken = document.getElementById('hideTakenFilter').checked;
+    if (hideTaken && ownerName !== 'nobody') {
+        const row = document.getElementById(`case-row-${cimNumber}`);
+        row.style.display = 'none';
+    }
+}
+
+// ==================== v1.4: Filter Function ====================
+
+function toggleHideTaken(checked) {
+    // Reload page with filter parameter
+    const url = new URL(window.location);
+    if (checked) {
+        url.searchParams.set('hide_taken', 'true');
+    } else {
+        url.searchParams.delete('hide_taken');
+    }
+    window.location.href = url.toString();
+}
+
+// ==================== Toast Notifications ====================
+
+function showToast(message, type = 'success') {
+    const toast = document.getElementById('toast');
+    const icon = document.getElementById('toast-icon');
+    const msg = document.getElementById('toast-message');
+    
+    // Set icon based on type
+    icon.textContent = type === 'success' ? '✅' : '❌';
+    msg.textContent = message;
+    
+    // Set class for styling
+    toast.className = `toast ${type} show`;
+    
+    // Auto-hide after 3 seconds
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 3000);
+}
+
+// ==================== Modal Functions ====================
+
+function showNewCaseModal() {
+    document.getElementById('newCaseModal').classList.add('active');
+    loadUsers();
+}
+
+function closeNewCaseModal() {
+    document.getElementById('newCaseModal').classList.remove('active');
+}
+
+function loadUsers() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('assignedTo');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                select.innerHTML += `<option value="${user.username}">${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+
+function createCase() {
+    const data = {
+        reporter_email: document.getElementById('reporterEmail').value,
+        reporter_name: document.getElementById('reporterName').value,
+        subject: document.getElementById('caseSubject').value,
+        initial_report: document.getElementById('initialReport').value,
+        priority: document.getElementById('casePriority').value,
+        assigned_to: document.getElementById('assignedTo').value || null
+    };
+    
+    if (!data.reporter_email || !data.subject) {
+        showToast('Please fill in required fields', 'error');
+        return;
+    }
+    
+    fetch('/api/cim/cases/create', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(result => {
+        if (result.success) {
+            location.href = result.redirect;
+        } else {
+            showToast('Failed to create case', 'error');
+        }
+    })
+    .catch(error => {
+        showToast('Error creating case: ' + error.message, 'error');
+    });
+}
+</script>
+{% endblock %}

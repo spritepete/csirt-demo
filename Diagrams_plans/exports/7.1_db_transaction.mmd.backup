@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant UI as Web UI
+    participant API as API Controller
+    participant Val as Validator
+    participant DB as Database
+    participant Cache as Redis Cache
+    participant Log as Audit Logger
+    
+    UI->>API: POST tickets id action with close comment
+    API->>DB: BEGIN TRANSACTION
+    API->>DB: SELECT FROM tickets WHERE ticket_id FOR UPDATE
+    DB-->>API: Ticket object locked
+    API->>Val: Validate state transition OPEN to RESOLVED
+    Val-->>API: Validation result
+    API->>DB: UPDATE tickets SET state RESOLVED substatus NULL
+    API->>DB: INSERT INTO audit_log action ticket_id analyst
+    API->>DB: COMMIT
+    API->>Cache: INVALIDATE ticket id
+    API->>Cache: UPDATE queue resolved
+    API->>Log: Log action details
+    API-->>UI: 200 OK success true ticket object

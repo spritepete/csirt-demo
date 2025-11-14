@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+
+{% block title %}{{ investigation.inv_number }} - INV{% endblock %}
+
+{% block header %}
+<div class="header" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+    <h1>🔍 INV - Investigation Detail</h1>
+    <div class="subtitle">{{ investigation.inv_number }}</div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.timeline-item { padding: 15px; border-left: 3px solid #10b981; margin-bottom: 15px; margin-left: 10px; position: relative; }
+.timeline-item::before { content: ''; width: 14px; height: 14px; background: #10b981; border-radius: 50%; position: absolute; left: -9px; top: 20px; border: 3px solid white; }
+.provider-info { background: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 15px; }
+.stat { text-align: center; padding: 8px; background: white; border-radius: 4px; }
+.stat-value { font-size: 18px; font-weight: bold; color: #10b981; }
+.stat-label { font-size: 11px; color: #666; }
+.modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+.modal-content { background: white; margin: 10% auto; padding: 30px; border-radius: 8px; width: 90%; max-width: 500px; }
+.close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+.close:hover { color: #000; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display: flex; justify-content: space-between; padding-bottom: 20px; border-bottom: 2px solid #f5f5f5; margin-bottom: 20px;">
+        <div>
+            <div style="font-size: 28px; font-weight: bold; color: #10b981;">{{ investigation.inv_number }}</div>
+            <div style="font-size: 18px; margin-top: 5px;">{{ investigation.title }}</div>
+            <span style="display: inline-block; padding: 8px 16px; background: #fee2e2; color: #991b1b; border-radius: 20px; font-size: 13px; font-weight: 600; margin-top: 10px;">
+                {{ investigation.action_type.replace('_', ' ').title() }}
+            </span>
+        </div>
+        <div style="text-align: right;">
+            <div><strong>Created:</strong> {{ investigation.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            {% if investigation.sent_at %}
+            <div><strong>Sent:</strong> {{ investigation.sent_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            {% endif %}
+            <div><strong>Assigned To:</strong> 
+                <span id="assignedUserDisplay">{{ investigation.assigned_user.full_name if investigation.assigned_user else 'Unassigned' }}</span>
+                <button class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px; margin-left: 5px;" onclick="showAssignModal()">✏️</button>
+            </div>
+            <div style="margin-top: 10px;">
+                <span class="badge" style="background: #dbeafe; color: #1e40af;">{{ investigation.status.replace('_', ' ').title() }}</span>
+            </div>
+        </div>
+    </div>
+    
+    {% if investigation.primary_incident %}
+    <div style="display: inline-block; padding: 6px 10px; background: #fef3c7; color: #92400e; border-radius: 4px; font-size: 12px; margin-bottom: 20px;">
+        🔗 Linked to <a href="/inc/{{ investigation.primary_incident }}" style="color: #92400e; font-weight: 600;">{{ investigation.primary_incident }}</a>
+    </div>
+    {% endif %}
+    
+    <h3>Target Information</h3>
+    <div style="margin-bottom: 15px;">
+        <div style="font-size: 12px; color: #666; margin-bottom: 5px; font-weight: 600;">Target URL/IP</div>
+        <div style="font-size: 14px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+            <strong>{{ investigation.target_asset }}</strong>
+            {% if investigation.target_ip %} ({{ investigation.target_ip }}){% endif %}
+        </div>
+    </div>
+    
+    <h3 style="margin-top: 20px;">Provider Information</h3>
+    {% if provider %}
+    <div class="provider-info">
+        <div style="font-weight: 600; font-size: 16px; margin-bottom: 8px;">☁️ {{ provider.provider_name }}</div>
+        <div style="font-size: 13px; color: #666;">
+            📧 {{ provider.abuse_email }}<br>
+            🌐 {{ provider.website or 'N/A' }}
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px;">
+            <div class="stat">
+                <div class="stat-value">{{ "%.1f"|format(provider.avg_response_time_hours) }}h</div>
+                <div class="stat-label">Avg Response</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">{{ "%.0f"|format(provider.response_rate_percent) }}%</div>
+                <div class="stat-label">Success Rate</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">{{ provider.investigations_count }}</div>
+                <div class="stat-label">Past Actions</div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="provider-info">
+        <div style="font-weight: 600; font-size: 16px; margin-bottom: 8px;">{{ investigation.provider_name }}</div>
+        <div style="font-size: 13px; color: #666;">📧 {{ investigation.provider_contact }}</div>
+    </div>
+    {% endif %}
+    
+    <h3 style="margin-top: 20px;">Communication Timeline</h3>
+    <div style="max-height: 400px; overflow-y: auto;">
+        {% for corr in correspondence %}
+        <div class="timeline-item">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <strong>{% if corr.direction == 'outbound' %}📤 Sent to Provider{% else %}📥 Received from Provider{% endif %}</strong>
+                <span style="font-size: 12px; color: #666;">{{ corr.timestamp.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+            <div style="font-size: 14px;">
+                {{ corr.subject }}
+                <br><small>{{ corr.from_address }} → {{ corr.to_address }}</small>
+            </div>
+        </div>
+        {% endfor %}
+        
+        {% if correspondence|length == 0 %}
+        <div style="padding: 20px; text-align: center; color: #999;">
+            No correspondence yet. Send initial request to provider.
+        </div>
+        {% endif %}
+    </div>
+    
+    <div style="display: flex; gap: 10px; margin-top: 30px;">
+        {% if investigation.status == 'draft' %}
+        <button class="btn btn-primary" style="background: #10b981;" onclick="sendInitial()">📧 Send Initial Request</button>
+        {% else %}
+        <button class="btn btn-primary" style="background: #10b981;" onclick="sendFollowup()">📧 Send Follow-up</button>
+        {% endif %}
+        <a href="/inv" class="btn btn-secondary" style="text-decoration: none;">← Back to Investigations</a>
+    </div>
+</div>
+
+<!-- Assignment Modal -->
+<div id="assignModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeAssignModal()">&times;</span>
+        <h2 style="color: #10b981;">Change Assignment</h2>
+        <p style="color: #666; margin-bottom: 20px;">Assign this investigation to a team member</p>
+        
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: 600;">Assign To:</label>
+            <select id="assignUser" class="form-control" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                <option value="">-- Unassigned --</option>
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button type="button" class="btn" onclick="closeAssignModal()">Cancel</button>
+            <button type="button" class="btn btn-primary" style="background: #10b981;" onclick="changeAssignment()">Assign</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function sendInitial() {
+    if (!confirm('Send initial request to provider?')) return;
+    
+    fetch('/api/inv/{{ investigation.inv_number }}/send-email', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            subject: '[{{ investigation.inv_number }}] Urgent: {{ investigation.action_type.replace("_", " ").title() }}',
+            body: 'Request to take action on {{ investigation.target_asset }}'
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert('Email sent to provider!');
+            location.reload();
+        }
+    });
+}
+function sendFollowup() {
+    const message = prompt('Follow-up message:');
+    if (!message) return;
+    
+    fetch('/api/inv/{{ investigation.inv_number }}/send-email', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            subject: 'Re: [{{ investigation.inv_number }}] {{ investigation.title }}',
+            body: message
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert('Follow-up sent!');
+            location.reload();
+        }
+    });
+}
+
+function showAssignModal() {
+    document.getElementById('assignModal').style.display = 'block';
+    loadUsersForAssignment();
+}
+
+function closeAssignModal() {
+    document.getElementById('assignModal').style.display = 'none';
+}
+
+function loadUsersForAssignment() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('assignUser');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                const selected = '{{ investigation.assigned_to }}' === user.username ? ' selected' : '';
+                select.innerHTML += `<option value="${user.username}"${selected}>${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+
+function changeAssignment() {
+    const username = document.getElementById('assignUser').value;
+    
+    fetch('/api/inv/{{ investigation.inv_number }}/assign', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: username || null})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('assignedUserDisplay').textContent = data.assigned_user_name || 'Unassigned';
+            closeAssignModal();
+            alert('Assignment updated successfully!');
+        }
+    })
+    .catch(err => {
+        alert('Error updating assignment');
+        console.error(err);
+    });
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('assignModal');
+    if (event.target == modal) {
+        closeAssignModal();
+    }
+}
+</script>
+{% endblock %}

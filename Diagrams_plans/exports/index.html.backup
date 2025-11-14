@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSIRT Ticketing System - Diagrams Index</title>
+    <style>
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 50px;
+        }
+        
+        .header h1 {
+            font-size: 42px;
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .header p {
+            font-size: 18px;
+            opacity: 0.95;
+        }
+        
+        .intro {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            margin-bottom: 40px;
+        }
+        
+        .intro h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 24px;
+        }
+        
+        .intro p {
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+        
+        .diagram-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        
+        .diagram-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            text-decoration: none;
+            color: inherit;
+            display: block;
+            border-left: 5px solid #667eea;
+        }
+        
+        .diagram-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            border-left-color: #764ba2;
+        }
+        
+        .card-number {
+            font-size: 14px;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .card-description {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+        
+        .card-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .badge-state { background: #e3f2fd; color: #1976d2; }
+        .badge-flow { background: #e8f5e9; color: #388e3c; }
+        .badge-action { background: #fff3e0; color: #f57c00; }
+        .badge-comm { background: #fce4ec; color: #c2185b; }
+        .badge-logic { background: #f3e5f5; color: #7b1fa2; }
+        .badge-query { background: #e0f2f1; color: #00796b; }
+        .badge-db { background: #fbe9e7; color: #d84315; }
+        
+        .section-title {
+            color: white;
+            font-size: 28px;
+            margin-bottom: 20px;
+            padding-left: 10px;
+            border-left: 5px solid rgba(255,255,255,0.5);
+        }
+        
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 60px;
+            padding: 30px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+        }
+        
+        .footer p {
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+        
+        .footer a {
+            color: white;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        
+        .footer a:hover {
+            text-decoration: underline;
+        }
+        
+        .quick-links {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        
+        .quick-link {
+            background: rgba(255,255,255,0.2);
+            padding: 10px 20px;
+            border-radius: 20px;
+            color: white;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .quick-link:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 CSIRT Email Ticketing System</h1>
+            <p>Complete Technical Flow Diagrams - Interactive Reference</p>
+        </div>
+        
+        <div class="intro">
+            <h2>📚 About This Documentation</h2>
+            <p>This collection contains 14 detailed technical flow diagrams covering the complete CSIRT email ticketing system architecture. Each diagram is interactive and can be viewed individually.</p>
+            <p><strong>Click on any diagram below to view it in full detail.</strong></p>
+        </div>
+        
+        <h2 class="section-title">🔄 Core System Flow</h2>
+        <div class="diagram-grid">
+            <a href="1_main_state_machine.html" class="diagram-card">
+                <div class="card-number">Diagram 1</div>
+                <div class="card-title">Main State Machine</div>
+                <div class="card-description">Complete ticket lifecycle and state transitions (NEW → OPEN → RESOLVED)</div>
+                <span class="card-badge badge-state">State Diagram</span>
+            </a>
+            
+            <a href="2_email_processing_flow.html" class="diagram-card">
+                <div class="card-number">Diagram 2</div>
+                <div class="card-title">Email Processing Flow</div>
+                <div class="card-description">Email routing and ticket creation/update logic with auto-reopen capability</div>
+                <span class="card-badge badge-flow">Flowchart</span>
+            </a>
+        </div>
+        
+        <h2 class="section-title">👤 Analyst Actions</h2>
+        <div class="diagram-grid">
+            <a href="3.1_take_action.html" class="diagram-card">
+                <div class="card-number">Diagram 3.1</div>
+                <div class="card-title">TAKE Action</div>
+                <div class="card-description">Analyst claims NEW ticket and assigns ownership</div>
+                <span class="card-badge badge-action">Action</span>
+            </a>
+            
+            <a href="3.2_steal_action.html" class="diagram-card">
+                <div class="card-number">Diagram 3.2</div>
+                <div class="card-title">STEAL Action</div>
+                <div class="card-description">Transfer ticket ownership between analysts</div>
+                <span class="card-badge badge-action">Action</span>
+            </a>
+            
+            <a href="3.3_reject_action.html" class="diagram-card">
+                <div class="card-number">Diagram 3.3</div>
+                <div class="card-title">REJECT Action</div>
+                <div class="card-description">Soft delete with mandatory comment and optional email notification</div>
+                <span class="card-badge badge-action">Action</span>
+            </a>
+            
+            <a href="3.4_close_action.html" class="diagram-card">
+                <div class="card-number">Diagram 3.4</div>
+                <div class="card-title">CLOSE Action</div>
+                <div class="card-description">Mark ticket as resolved with resolution comment</div>
+                <span class="card-badge badge-action">Action</span>
+            </a>
+        </div>
+        
+        <h2 class="section-title">💬 Communication Flow</h2>
+        <div class="diagram-grid">
+            <a href="4.1_analyst_sends_response.html" class="diagram-card">
+                <div class="card-number">Diagram 4.1</div>
+                <div class="card-title">Analyst Sends Response</div>
+                <div class="card-description">Reply to ticket reporter with substatus update and 24h timer</div>
+                <span class="card-badge badge-comm">Communication</span>
+            </a>
+            
+            <a href="4.2_bulk_response_action.html" class="diagram-card">
+                <div class="card-number">Diagram 4.2</div>
+                <div class="card-title">Bulk Response Action</div>
+                <div class="card-description">Send same response to multiple tickets with validation</div>
+                <span class="card-badge badge-comm">Communication</span>
+            </a>
+        </div>
+        
+        <h2 class="section-title">🎨 UI & Business Logic</h2>
+        <div class="diagram-grid">
+            <a href="5.1_color_determination.html" class="diagram-card">
+                <div class="card-number">Diagram 5.1</div>
+                <div class="card-title">Color Determination</div>
+                <div class="card-description">Calculate substatus color indicators (🟢 🟡 🔴)</div>
+                <span class="card-badge badge-logic">Logic</span>
+            </a>
+            
+            <a href="5.2_timer_update_logic.html" class="diagram-card">
+                <div class="card-number">Diagram 5.2</div>
+                <div class="card-title">Timer Update Logic</div>
+                <div class="card-description">Background job for 24h monitoring and escalation</div>
+                <span class="card-badge badge-logic">Logic</span>
+            </a>
+        </div>
+        
+        <h2 class="section-title">🔍 Data Access Layer</h2>
+        <div class="diagram-grid">
+            <a href="6.1_dashboard_queries.html" class="diagram-card">
+                <div class="card-number">Diagram 6.1</div>
+                <div class="card-title">Dashboard Queries</div>
+                <div class="card-description">SQL queries for different queue views (NEW, MY, URGENT, OVERDUE)</div>
+                <span class="card-badge badge-query">Query</span>
+            </a>
+            
+            <a href="6.2_search_implementation.html" class="diagram-card">
+                <div class="card-number">Diagram 6.2</div>
+                <div class="card-title">Search Implementation</div>
+                <div class="card-description">Ticket search and filtering logic with multi-criteria support</div>
+                <span class="card-badge badge-query">Query</span>
+            </a>
+        </div>
+        
+        <h2 class="section-title">🗄️ Database Transactions</h2>
+        <div class="diagram-grid">
+            <a href="7.1_db_transaction.html" class="diagram-card">
+                <div class="card-number">Diagram 7.1</div>
+                <div class="card-title">Database Transaction</div>
+                <div class="card-description">Critical state change with transaction safety and locking</div>
+                <span class="card-badge badge-db">Database</span>
+            </a>
+            
+            <a href="7.2_email_transaction.html" class="diagram-card">
+                <div class="card-number">Diagram 7.2</div>
+                <div class="card-title">Email Processing Transaction</div>
+                <div class="card-description">Email-to-ticket routing with transactional consistency</div>
+                <span class="card-badge badge-db">Database</span>
+            </a>
+        </div>
+        
+        <div class="footer">
+            <p><strong>CSIRT Email Ticketing System</strong> - Technical Flow Diagrams v1.0</p>
+            <p>Generated: 2025-10-29</p>
+            
+            <div class="quick-links">
+                <a href="../TICKET_SYSTEM_FLOW_DIAGRAM.md" class="quick-link">📄 Full Documentation</a>
+                <a href="INDEX.md" class="quick-link">📋 Diagram Index</a>
+                <a href="README.md" class="quick-link">ℹ️ README</a>
+                <a href="../QUICK_REFERENCE.md" class="quick-link">⚡ Quick Reference</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

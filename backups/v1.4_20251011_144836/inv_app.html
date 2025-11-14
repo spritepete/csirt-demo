@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}INV - Investigation{% endblock %}
+
+{% block header %}
+<div class="header" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+    <h1>🔍 INV - Investigation & External Communications</h1>
+    <div class="subtitle">External Party Coordination & Remediation</div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2 style="color: #10b981;">Active Investigations</h2>
+    <div style="max-height: 700px; overflow-y: auto;">
+        {% for inv in investigations %}
+        <div style="padding: 20px; border-bottom: 2px solid #f5f5f5; cursor: pointer;" onclick="location.href='/inv/{{ inv.inv_number }}'">
+            <div style="display: flex; justify-content: space-between; align-items: start;">
+                <div style="flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 5px;">
+                        <span style="font-size: 22px; font-weight: bold; color: #10b981;">{{ inv.inv_number }}</span>
+                        <span style="font-size: 12px; color: #666;">
+                            🔧 {{ inv.assigned_user.full_name if inv.assigned_user else 'Unassigned' }}
+                        </span>
+                    </div>
+                    <div style="font-size: 18px; margin-top: 5px;">{{ inv.title }}</div>
+                    <div style="margin-top: 10px; font-size: 14px; color: #666;">
+                        📧 {{ inv.provider_name }} • 
+                        ⏱️ {{ inv.created_at.strftime('%Y-%m-%d %H:%M') }}
+                    </div>
+                    <div style="margin-top: 10px;">
+                        <span style="background: #fee2e2; color: #991b1b; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; margin-right: 8px;">
+                            {{ inv.action_type.replace('_', ' ').title() }}
+                        </span>
+                        <span class="badge" style="background: #dbeafe; color: #1e40af;">
+                            {{ inv.status.replace('_', ' ').title() }}
+                        </span>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 14px; color: #666;">
+                        <strong>Target:</strong><br>
+                        {{ inv.target_asset }}
+                    </div>
+                    {% if inv.primary_incident %}
+                    <div style="margin-top: 8px; background: #fef3c7; color: #92400e; padding: 6px 10px; border-radius: 4px; font-size: 12px;">
+                        🔗 {{ inv.primary_incident }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        
+        {% if investigations|length == 0 %}
+        <div style="padding: 40px; text-align: center; color: #999;">
+            No active investigations. Create one from INC incidents.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

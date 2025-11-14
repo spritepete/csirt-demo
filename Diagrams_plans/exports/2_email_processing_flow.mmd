@@ -1,0 +1,37 @@
+flowchart TD
+    Start([Email Received]) --> Parse[Parse Email Headers: From, Subject, Body, Attachments]
+    
+    Parse --> ExtractID{Extract Ticket ID Regex CIM-YYYY-NNNNNN}
+    
+    ExtractID -->|No Match| CreatePath[CREATE NEW PATH]
+    ExtractID -->|Match Found| UpdatePath[UPDATE EXISTING PATH]
+    
+    CreatePath --> GenID[Generate Ticket ID Format: CIM-YYYY-NNNNNN]
+    GenID --> CreateTicket[Create Ticket Object: ticket_id, state = NEW, owner = null, substatus = null, reporter_email, created_at = now]
+    CreateTicket --> SaveNew[(Save to Database)]
+    SaveNew --> QueueNew[Add to NEW Queue]
+    QueueNew --> NotifyNew[Notify: New Ticket Dashboard Update]
+    NotifyNew --> EndCreate([End])
+    
+    UpdatePath --> FindTicket{Lookup Ticket in Database}
+    
+    FindTicket -->|Not Found| OrphanID[Log Warning: Orphaned Ticket ID]
+    OrphanID --> CreatePath
+    
+    FindTicket -->|Found| CheckState{Current State?}
+    
+    CheckState -->|NEW or OPEN| AppendThread[Append to Thread: Message content, Timestamp, From: reporter]
+    
+    CheckState -->|RESOLVED| ReopenTicket[REOPEN TICKET: state = OPEN, substatus = AWAITING_ANALYST, updated_at = now]
+    ReopenTicket --> LogReopen[Log: Ticket Reopened Reason: Reporter Reply]
+    LogReopen --> AppendThread
+    
+    AppendThread --> SetSubstatus[Set Substatus: AWAITING_ANALYST Red Priority]
+    SetSubstatus --> SaveUpdate[(Update Database)]
+    SaveUpdate --> NotifyAnalyst[Alert Analyst: New Response Received]
+    NotifyAnalyst --> EndUpdate([End])
+    
+    style CreateTicket fill:#e3f2fd
+    style ReopenTicket fill:#fff9c4
+    style SetSubstatus fill:#ef5350,color:#fff
+    style NotifyAnalyst fill:#ef5350,color:#fff

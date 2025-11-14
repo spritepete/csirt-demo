@@ -1,0 +1,43 @@
+sequenceDiagram
+    participant MTA as Mail Server
+    participant Parser as Email Parser
+    participant Router as Ticket Router
+    participant DB as Database
+    participant Queue as Message Queue
+    participant Worker as Background Worker
+    
+    MTA->>Parser: New email received
+    Parser->>Parser: Extract headers Parse body Extract attachments
+    
+    Parser->>Router: Route email from subject body attachments
+    
+    Router->>Router: Extract ticket ID Regex INC-YYYY-NNNNNN
+    
+    alt New Ticket No ID
+        Router->>DB: BEGIN TRANSACTION
+        activate DB
+        Router->>DB: INSERT INTO tickets ticket_id state NEW
+        Router->>DB: INSERT INTO ticket_messages ticket_id content
+        Router->>DB: COMMIT
+        deactivate DB
+        Router->>Queue: Publish new_ticket_created
+    else Existing Ticket ID Found
+        Router->>DB: BEGIN TRANSACTION
+        activate DB
+        Router->>DB: SELECT FROM tickets WHERE ticket_id = value FOR UPDATE
+        DB-->>Router: Ticket object
+        
+        alt Ticket is RESOLVED
+            Router->>DB: UPDATE tickets SET state OPEN substatus AWAITING_ANALYST
+        else Ticket is NEW or OPEN
+            Router->>DB: UPDATE tickets SET substatus AWAITING_ANALYST substatus_changed_at now
+        end
+        
+        Router->>DB: INSERT INTO ticket_messages ticket_id from content timestamp
+        Router->>DB: COMMIT
+        deactivate DB
+        Router->>Queue: Publish ticket_updated
+    end
+    
+    Queue->>Worker: Process event
+    Worker->>Worker: Update search index Trigger notifications Update metrics

@@ -1,0 +1,76 @@
+{#
+  Status Badge Component - v1.8.0
+  
+  Displays case status with icon, state, substatus, and linked incident.
+  
+  Usage:
+    {% include 'components/status_badge.html' with
+        case=case_object
+    %}
+  
+  Or with explicit parameters:
+    {% include 'components/status_badge.html' with
+        status='open',
+        substatus='in_progress',
+        linked_inc='INC-2025-00123'
+    %}
+#}
+
+{% set status = status or case.status %}
+{% set substatus = substatus or case.substatus if case else None %}
+{% set linked_inc = linked_inc or case.linked_inc if case else None %}
+
+{# Import state metadata from backend if available #}
+{% set state_icons = {
+    'new': '📨',
+    'open': '📂',
+    'resolved': '✓',
+    'closed': '🔒',
+    'hidden': '⛔'
+} %}
+
+{% set substatus_icons = {
+    'in_progress': '⚙️',
+    'awaiting_reporter': '⏳',
+    'awaiting_analyst': '🔔'
+} %}
+
+{% set state_labels = {
+    'new': 'NEW',
+    'open': 'OPEN',
+    'resolved': 'RESOLVED',
+    'closed': 'CLOSED',
+    'hidden': 'HIDDEN'
+} %}
+
+{% set substatus_labels = {
+    'in_progress': 'Working',
+    'awaiting_reporter': 'Waiting',
+    'awaiting_analyst': 'Needs Review'
+} %}
+
+<div class="status-display">
+    {# Main state badge #}
+    <span class="badge-state badge-state-{{ status|lower }}" 
+          title="{{ state_labels[status] }}">
+        <span class="badge-icon">{{ state_icons[status] }}</span>
+        <span class="badge-label">{{ state_labels[status] }}</span>
+    </span>
+    
+    {# Substatus badge (only for open cases) #}
+    {% if substatus and status == 'open' %}
+    <span class="badge-substatus badge-substatus-{{ substatus|replace('_', '-') }}"
+          title="{{ substatus_labels[substatus] }}">
+        <span class="badge-icon">{{ substatus_icons[substatus] }}</span>
+        <span class="badge-label">{{ substatus_labels[substatus] }}</span>
+    </span>
+    {% endif %}
+    
+    {# Linked incident badge #}
+    {% if linked_inc %}
+    <span class="badge-link" title="Escalated to {{ linked_inc }}">
+        <span class="icon">🔗</span>
+        <a href="/inc/{{ linked_inc }}">{{ linked_inc }}</a>
+    </span>
+    {% endif %}
+</div>

@@ -1,0 +1,628 @@
+{% extends "base.html" %}
+
+{% block title %}{{ case.cim_number }} - CIM{% endblock %}
+
+{% block header %}
+<div class="header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+    <h1>📋 CIM - Case Detail</h1>
+    <div class="subtitle">{{ case.cim_number }}</div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    padding-bottom: 20px;
+    border-bottom: 2px solid #f5f5f5;
+    margin-bottom: 20px;
+}
+.case-title { font-size: 20px; margin-top: 5px; }
+.field-group { margin-bottom: 15px; }
+.field-label { font-size: 12px; color: #666; margin-bottom: 5px; font-weight: 600; }
+.field-value { font-size: 14px; padding: 10px; background: #f8f9fa; border-radius: 4px; }
+.timeline { border-left: 3px solid #667eea; padding-left: 20px; margin-left: 10px; }
+.timeline-item { margin-bottom: 20px; position: relative; }
+.timeline-item::before {
+    content: ''; width: 14px; height: 14px; background: #667eea; border-radius: 50%;
+    position: absolute; left: -27px; top: 5px; border: 3px solid white;
+}
+.timeline-date { font-size: 12px; color: #666; margin-bottom: 5px; }
+.timeline-content { background: #f8f9fa; padding: 10px; border-radius: 4px; font-size: 14px; }
+.timeline-content.bulk-reply { background: linear-gradient(to right, #fef3c7 0%, #f8f9fa 100%); border-left: 4px solid #f59e0b; }
+.analyst-badge { 
+    display: inline-block; 
+    padding: 4px 10px; 
+    border-radius: 12px; 
+    font-size: 11px; 
+    font-weight: 600; 
+    margin-left: 8px;
+    vertical-align: middle;
+}
+.analyst-badge.working { background: #10b981; color: white; }
+.analyst-badge.unassigned { background: #ef4444; color: white; }
+.analyst-badge.completed { background: #6b7280; color: white; }
+.event-actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+.event-action-btn {
+    background: #667eea;
+    color: white;
+    border: none;
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 500;
+}
+.event-action-btn:hover { background: #5568d3; }
+.event-action-btn.release { background: #ef4444; }
+.event-action-btn.release:hover { background: #dc2626; }
+.event-action-btn.complete { background: #10b981; }
+.event-action-btn.complete:hover { background: #059669; }
+.bulk-reply-badge { display: inline-block; background: #f59e0b; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-left: 5px; }
+.message-body-preview { margin-top: 8px; }
+.message-body-preview button { background: #667eea; color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+.message-body-preview button:hover { background: #5568d3; }
+.message-body { margin-top: 10px; padding: 12px; background: white; border: 1px solid #ddd; border-radius: 4px; max-height: 300px; overflow-y: auto; display: none; white-space: pre-wrap; font-family: monospace; font-size: 12px; }
+.message-body.expanded { display: block; }
+.modal { 
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;
+}
+.modal.active { display: flex; }
+.modal-content {
+    background: white; padding: 30px; border-radius: 8px; max-width: 600px; width: 90%;
+}
+textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-family: inherit; }
+
+/* v1.7.8.1: Toast notifications (used by state_actions component) */
+.toast {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    background: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    min-width: 250px;
+}
+
+.toast.show {
+    display: flex;
+    animation: slideIn 0.3s ease;
+}
+
+.toast.success { border-left: 4px solid #51cf66; }
+.toast.error { border-left: 4px solid #ff6b6b; }
+
+@keyframes slideIn {
+    from { transform: translateX(400px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="detail-header">
+        <div>
+            <div style="font-size: 28px; font-weight: bold; color: #667eea;">{{ case.cim_number }}</div>
+            <div class="case-title">{{ case.subject }}</div>
+        </div>
+        <div style="text-align: right;">
+            <div><strong>Created:</strong> {{ case.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            <div><strong>Analyst:</strong> {{ case.assigned_analyst or 'Unassigned' }}</div>
+            <div><strong>Assigned To:</strong> 
+                <span id="assignedUserDisplay">{{ case.assigned_user.full_name if case.assigned_user else 'Unassigned' }}</span>
+                <button class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px; margin-left: 5px;" onclick="showAssignModal()">✏️</button>
+            </div>
+            {# v1.8.0: Use new status badge component #}
+            <div style="margin-top: 10px;">
+                {% include 'components/status_badge.html' %}
+            </div>
+            
+            {# v1.8.1: State Flow Actions Component #}
+            {% include 'components/state_actions.html' %}
+        </div>
+    </div>
+
+    <h3>Case Information</h3>
+    <div class="field-group">
+        <div class="field-label">Reporter</div>
+        <div class="field-value">{{ case.reporter_name or 'Unknown' }} ({{ case.reporter_email }})</div>
+    </div>
+    <div class="field-group">
+        <div class="field-label">Priority</div>
+        <div class="field-value">{{ case.priority.title() }}</div>
+    </div>
+    {% if case.linked_inc %}
+    <div class="field-group">
+        <div class="field-label">Linked Incident</div>
+        <div class="field-value">
+            <a href="/inc/{{ case.linked_inc }}" style="color: #f59e0b; text-decoration: none;">
+                🔗 {{ case.linked_inc }}: {{ incident.title if incident else 'View Incident' }}
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
+    <h3 style="margin-top: 30px;">Correspondence Timeline ({{ correspondence|length }})</h3>
+    <div class="timeline">
+        {% for corr in correspondence %}
+        <div class="timeline-item">
+            <div class="timeline-date">{{ corr.timestamp.strftime('%Y-%m-%d %H:%M') }}</div>
+            <div class="timeline-content {% if corr.is_bulk_reply %}bulk-reply{% endif %}">
+                <strong>
+                    {% if corr.is_bulk_reply %}
+                    📧 Bulk Reply (Outbound)
+                    <span class="bulk-reply-badge">BULK</span>
+                    {% elif corr.direction == 'inbound' %}
+                    📥 Inbound
+                    {% else %}
+                    📤 Outbound
+                    {% endif %}:
+                </strong> {{ corr.subject }}
+                
+                {# Show analyst assignment status #}
+                {% if corr.work_status == 'working' and corr.working_analyst_name %}
+                    <span class="analyst-badge working">👤 {{ corr.working_analyst_name }}</span>
+                {% elif corr.work_status == 'completed' %}
+                    <span class="analyst-badge completed">✓ Completed</span>
+                {% else %}
+                    <span class="analyst-badge unassigned">⚠️ Nobody Working</span>
+                {% endif %}
+                
+                <br><small>{{ corr.from_address }} → {{ corr.to_address }}</small>
+                {% if corr.inc_triggered %}
+                <br><small style="color: #f59e0b;">⚡ Triggered by INC: <a href="/inc/{{ corr.triggered_by_inc }}" style="color: #f59e0b; text-decoration: none;">{{ corr.triggered_by_inc }}</a></small>
+                {% endif %}
+                {% if corr.is_bulk_reply and corr.bulk_reply_id %}
+                <br><small style="color: #8b5cf6;">🔗 Bulk ID: {{ corr.bulk_reply_id }}</small>
+                {% endif %}
+                
+                {# Event action buttons #}
+                <div class="event-actions">
+                    {% if corr.work_status == 'unassigned' %}
+                        <button class="event-action-btn" onclick="takeEvent({{ corr.id }}, '{{ corr.seq_id }}')">
+                            ✋ Take Event
+                        </button>
+                    {% elif corr.work_status == 'working' %}
+                        <button class="event-action-btn release" onclick="releaseEvent({{ corr.id }}, '{{ corr.seq_id }}')">
+                            🔓 Release
+                        </button>
+                        <button class="event-action-btn complete" onclick="completeEvent({{ corr.id }}, '{{ corr.seq_id }}')">
+                            ✓ Complete
+                        </button>
+                    {% endif %}
+                </div>
+                
+                {% if corr.body %}
+                <div class="message-body-preview">
+                    <button onclick="toggleMessageBody('body-{{ corr.id }}')">📄 View Message</button>
+                </div>
+                <div id="body-{{ corr.id }}" class="message-body">
+                    {{ corr.body }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- v1.7.8: State History Section -->
+    <h3 style="margin-top: 30px;">State Change History ({{ state_history|length }})</h3>
+    <div class="timeline">
+        {% for history in state_history %}
+        <div class="timeline-item">
+            <div class="timeline-date">{{ history.changed_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            <div class="timeline-content" style="background: #fef3c7; border-left: 4px solid #f59e0b;">
+                <strong>
+                    {% if history.transition_type == 'automatic' %}
+                    🤖 Automatic
+                    {% elif history.transition_type == 'manual' %}
+                    👤 Manual
+                    {% else %}
+                    🔄 System
+                    {% endif %}
+                    State Change:
+                </strong>
+                <span style="color: #dc2626;">{{ history.previous_state }}</span>
+                →
+                <span style="color: #10b981;">{{ history.new_state }}</span>
+                
+                {% if history.previous_substatus or history.new_substatus %}
+                <br>
+                <small style="color: #6b7280;">
+                    Substatus: 
+                    <span style="color: #dc2626;">{{ history.previous_substatus or 'none' }}</span>
+                    →
+                    <span style="color: #10b981;">{{ history.new_substatus or 'none' }}</span>
+                </small>
+                {% endif %}
+                
+                <br>
+                <small>
+                    <strong>By:</strong> {{ history.changed_by }}
+                    | <strong>Trigger:</strong> {{ history.trigger }}
+                </small>
+                
+                {% if history.reason_comment %}
+                <br>
+                <small style="color: #6b7280; font-style: italic;">
+                    💬 {{ history.reason_comment }}
+                </small>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="timeline-item">
+            <div class="timeline-content" style="background: #f3f4f6;">
+                <em style="color: #6b7280;">No state changes recorded yet</em>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div style="display: flex; gap: 10px; margin-top: 30px;">
+        <button class="btn btn-primary" onclick="showEmailModal()">📧 Send Email</button>
+        {% if not case.linked_inc %}
+        <button class="btn btn-primary" style="background: #f59e0b;" onclick="showEscalateModal()">⬆️ Escalate to Incident</button>
+        {% endif %}
+        <button class="btn btn-secondary" onclick="updateStatus('awaiting_analyst')">✅ Mark Reviewed</button>
+        <a href="/cim" class="btn btn-secondary" style="text-decoration: none;">← Back to Cases</a>
+    </div>
+</div>
+
+<div id="emailModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-bottom: 20px;">Send Email to Reporter</h2>
+        <div class="field-group">
+            <label class="field-label">To: {{ case.reporter_email }}</label>
+        </div>
+        <div class="field-group">
+            <label class="field-label">Subject</label>
+            <input type="text" id="emailSubject" value="Re: {{ case.subject }}" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+        </div>
+        <div class="field-group">
+            <label class="field-label">Message</label>
+            <textarea id="emailBody" rows="8" placeholder="Enter your message..."></textarea>
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn btn-primary" onclick="sendEmail()">Send</button>
+            <button class="btn btn-secondary" onclick="closeEmailModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div id="escalateModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-bottom: 20px;">Escalate to Incident</h2>
+        <div style="margin-bottom: 20px;">
+            <label style="display: block; margin-bottom: 10px;">
+                <input type="radio" name="escalateType" value="new" checked onchange="toggleEscalateType()"> Create New Incident
+            </label>
+            <label style="display: block;">
+                <input type="radio" name="escalateType" value="existing" onchange="toggleEscalateType()"> Link to Existing Incident
+            </label>
+        </div>
+        
+        <div id="newIncidentForm">
+            <label class="field-label">Incident Title *</label>
+            <input type="text" id="incTitle" placeholder="Brief incident description" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px;">
+            
+            <label class="field-label">Severity</label>
+            <select id="incSeverity" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px;">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+            </select>
+            
+            <label class="field-label">Assign To</label>
+            <select id="incAssignTo" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px;">
+                <option value="">-- Unassigned --</option>
+            </select>
+        </div>
+        
+        <div id="existingIncidentForm" style="display: none;">
+            <label class="field-label">Select Incident</label>
+            <select id="existingInc" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px;">
+                <option value="">Loading...</option>
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn btn-primary" style="background: #f59e0b;" onclick="escalateCase()">Escalate</button>
+            <button class="btn btn-secondary" onclick="closeEscalateModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div id="assignModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-bottom: 20px;">Change Assignment</h2>
+        <label class="field-label">Assign To</label>
+        <select id="assignUser" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px;">
+            <option value="">-- Unassigned --</option>
+        </select>
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn btn-primary" onclick="changeAssignment()">Assign</button>
+            <button class="btn btn-secondary" onclick="closeAssignModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- v1.7.5: Toast notification for substatus changes -->
+<div id="toast" class="toast"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showEmailModal() {
+    document.getElementById('emailModal').classList.add('active');
+}
+function closeEmailModal() {
+    document.getElementById('emailModal').classList.remove('active');
+}
+function showEscalateModal() {
+    document.getElementById('escalateModal').classList.add('active');
+    loadExistingIncidents();
+    loadUsersForIncidentAssignment();
+}
+function closeEscalateModal() {
+    document.getElementById('escalateModal').classList.remove('active');
+}
+function toggleEscalateType() {
+    const type = document.querySelector('input[name="escalateType"]:checked').value;
+    document.getElementById('newIncidentForm').style.display = type === 'new' ? 'block' : 'none';
+    document.getElementById('existingIncidentForm').style.display = type === 'existing' ? 'block' : 'none';
+}
+function loadExistingIncidents() {
+    fetch('/api/inc/list')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('existingInc');
+            select.innerHTML = '<option value="">-- Select Incident --</option>';
+            data.incidents.forEach(inc => {
+                select.innerHTML += `<option value="${inc.inc_number}">${inc.inc_number}: ${inc.title}</option>`;
+            });
+        });
+}
+function loadUsersForIncidentAssignment() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('incAssignTo');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                select.innerHTML += `<option value="${user.username}">${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+function escalateCase() {
+    const type = document.querySelector('input[name="escalateType"]:checked').value;
+    
+    if (type === 'new') {
+        const title = document.getElementById('incTitle').value;
+        if (!title) {
+            alert('Please enter incident title');
+            return;
+        }
+        
+        fetch('/api/inc/create', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                title: title,
+                severity: document.getElementById('incSeverity').value,
+                cim_number: '{{ case.cim_number }}',
+                incident_commander: 'Manual',
+                assigned_to: document.getElementById('incAssignTo').value || null
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert('Incident created: ' + data.inc_number);
+                location.href = data.redirect;
+            }
+        });
+    } else {
+        const incNumber = document.getElementById('existingInc').value;
+        if (!incNumber) {
+            alert('Please select an incident');
+            return;
+        }
+        
+        fetch('/api/cim/cases/{{ case.cim_number }}/link-incident', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({inc_number: incNumber})
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                alert('Case linked to incident');
+                location.reload();
+            }
+        });
+    }
+}
+function sendEmail() {
+    const subject = document.getElementById('emailSubject').value;
+    const body = document.getElementById('emailBody').value;
+    
+    fetch('/api/cim/cases/{{ case.cim_number }}/send-email', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({subject: subject, body: body, triggered_by_analyst: 'Manual'})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert('Email sent successfully!');
+            location.reload();
+        }
+    });
+}
+function updateStatus(status) {
+    fetch('/api/cim/cases/{{ case.cim_number }}/update-status', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({status: status})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) location.reload();
+    });
+}
+function showAssignModal() {
+    document.getElementById('assignModal').classList.add('active');
+    loadUsersForAssignment();
+}
+function closeAssignModal() {
+    document.getElementById('assignModal').classList.remove('active');
+}
+function loadUsersForAssignment() {
+    fetch('/api/users/list-for-assignment')
+        .then(r => r.json())
+        .then(data => {
+            const select = document.getElementById('assignUser');
+            select.innerHTML = '<option value="">-- Unassigned --</option>';
+            data.users.forEach(user => {
+                const selected = '{{ case.assigned_to }}' === user.username ? ' selected' : '';
+                select.innerHTML += `<option value="${user.username}"${selected}>${user.full_name} (${user.role})</option>`;
+            });
+        });
+}
+function changeAssignment() {
+    const username = document.getElementById('assignUser').value;
+    
+    fetch('/api/cim/cases/{{ case.cim_number }}/assign', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: username || null})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('assignedUserDisplay').textContent = data.assigned_user_name || 'Unassigned';
+            closeAssignModal();
+            alert('Assignment updated successfully!');
+        }
+    })
+    .catch(err => {
+        alert('Error updating assignment');
+        console.error(err);
+    });
+}
+function toggleMessageBody(bodyId) {
+    const bodyElement = document.getElementById(bodyId);
+    bodyElement.classList.toggle('expanded');
+    const button = event.target;
+    if (bodyElement.classList.contains('expanded')) {
+        button.textContent = '🗑️ Hide Message';
+    } else {
+        button.textContent = '📄 View Message';
+    }
+}
+
+// v1.7.8.1: Toast notification utility (used by state_actions component)
+function showToast(message, type = 'success') {
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    
+    toast.textContent = message;
+    toast.className = 'toast ' + type + ' show';
+    
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 3000);
+}
+
+// Event assignment functions
+function takeEvent(eventId, seqId) {
+    // Get current logged-in user (from session/page)
+    const username = '{{ session.get("username", "") }}';
+    
+    if (!username) {
+        alert('You must be logged in to take an event');
+        return;
+    }
+    
+    if (!confirm(`Take Event #${seqId}?`)) return;
+    
+    fetch(`/api/cim/events/${eventId}/take`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: username})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert(`Event #${seqId} taken successfully!`);
+            location.reload();
+        } else {
+            alert('Error taking event: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(err => {
+        alert('Error: ' + err.message);
+        console.error(err);
+    });
+}
+
+function releaseEvent(eventId, seqId) {
+    if (!confirm(`Release Event #${seqId}?`)) return;
+    
+    fetch(`/api/cim/events/${eventId}/release`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert(`Event #${seqId} released!`);
+            location.reload();
+        }
+    })
+    .catch(err => {
+        alert('Error: ' + err.message);
+        console.error(err);
+    });
+}
+
+function completeEvent(eventId, seqId) {
+    if (!confirm(`Mark Event #${seqId} as completed?`)) return;
+    
+    fetch(`/api/cim/events/${eventId}/complete`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert(`Event #${seqId} marked as completed!`);
+            location.reload();
+        }
+    })
+    .catch(err => {
+        alert('Error: ' + err.message);
+        console.error(err);
+    });
+}
+</script>
+{% endblock %}

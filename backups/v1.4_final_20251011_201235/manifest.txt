@@ -1,0 +1,13 @@
+CSIRT Platform Backup - Pre v1.5 Implementation
+Created: Sat Oct 11 20:12:35 CEST 2025
+Backup Directory: backups/v1.4_final_20251011_201235
+
+Contents:
+- Application files copied to backups/v1.4_final_20251011_201235/files
+- Database snapshot stored at backups/v1.4_final_20251011_201235/database/csirt_demo.db
+
+Verification:
+- app.py present: yes
+- cim_routes.py present: yes
+- templates/cim_app.html present: yes
+- Database copied: yes

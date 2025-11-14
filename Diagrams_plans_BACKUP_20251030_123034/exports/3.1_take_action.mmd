@@ -1,0 +1,25 @@
+flowchart TD
+    Start([Analyst Clicks TAKE]) --> GetTicket[Fetch Ticket Object by ticket_id]
+    
+    GetTicket --> CheckState{Validate State}
+    
+    CheckState -->|state not equal NEW| Error1[Error: Ticket not in NEW state]
+    Error1 --> End1([End with Error])
+    
+    CheckState -->|state equal NEW| CheckOwner{Validate Owner}
+    
+    CheckOwner -->|owner not equal null| Error2[Error: Ticket already has owner]
+    Error2 --> End2([End with Error])
+    
+    CheckOwner -->|owner equal null| Assign[Update Ticket: owner = analyst_id, state = OPEN, updated_at = now]
+    
+    Assign --> LogAction[Log Audit Trail: Action TAKE, By analyst_id, Timestamp now]
+    
+    LogAction --> SaveDB[(Commit to Database)]
+    SaveDB --> Notify[Update UI: Remove from NEW queue, Add to My Tickets]
+    Notify --> Success([Success])
+    
+    style Assign fill:#c8e6c9
+    style Success fill:#66bb6a,color:#fff
+    style Error1 fill:#ffcdd2
+    style Error2 fill:#ffcdd2

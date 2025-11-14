@@ -1,0 +1,22 @@
+flowchart TD
+    Start([Dashboard Queues]) --> Q1[NEW Queue: SELECT FROM tickets WHERE state = NEW AND is_hidden = false ORDER BY created_at ASC]
+    
+    Start --> Q2[My Tickets: SELECT FROM tickets WHERE state = OPEN AND owner = current_analyst AND is_hidden = false ORDER BY updated_at DESC]
+    
+    Start --> Q3[Urgent Queue: SELECT FROM tickets WHERE substatus = AWAITING_ANALYST AND is_hidden = false ORDER BY substatus_changed_at ASC]
+    
+    Start --> Q4[Overdue Queue: SELECT FROM tickets WHERE substatus = AWAITING_REPORTER AND substatus_changed_at less than now minus 24 hours AND is_hidden = false ORDER BY substatus_changed_at ASC]
+    
+    Start --> Q5[Resolved: SELECT FROM tickets WHERE state = RESOLVED AND is_hidden = false ORDER BY resolved_at DESC LIMIT 100]
+    
+    Start --> Q6[Hidden or Rejected: SELECT FROM tickets WHERE is_hidden = true ORDER BY rejected_at DESC]
+    
+    Q3 --> Sort1[Sort Priority: 1. Time waiting longest 2. Original created_at]
+    Q4 --> Sort2[Sort Priority: 1. Oldest overdue first 2. Time past 24h threshold]
+    
+    style Q1 fill:#e3f2fd
+    style Q2 fill:#c8e6c9
+    style Q3 fill:#ef5350,color:#fff
+    style Q4 fill:#fdd835
+    style Q5 fill:#f0f4c3
+    style Q6 fill:#ffcdd2

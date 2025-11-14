@@ -1,0 +1,50 @@
+=============================================================================
+RESTORE INSTRUCTIONS FOR: v1.2_20251009_211345
+=============================================================================
+
+This backup was created on: Thu Oct  9 21:13:46 CEST 2025
+Version: v1.2
+
+=============================================================================
+QUICK RESTORE
+=============================================================================
+
+To restore this backup automatically:
+
+    ./rollback_version.sh v1.2_20251009_211345
+
+=============================================================================
+MANUAL RESTORE (if script fails)
+=============================================================================
+
+1. Stop the application:
+   pkill -f 'python.*app.py'
+
+2. Restore database:
+   cp backups/v1.2_20251009_211345_database.db instance/csirt_demo.db
+
+3. Restore code files:
+   cp backups/v1.2_20251009_211345_models.py models.py
+   cp backups/v1.2_20251009_211345_cim_routes.py cim_routes.py
+   cp backups/v1.2_20251009_211345_inc_routes.py inc_routes.py
+   cp backups/v1.2_20251009_211345_inv_routes.py inv_routes.py
+   cp backups/v1.2_20251009_211345_user_routes.py user_routes.py
+   cp backups/v1.2_20251009_211345_app.py app.py
+   cp backups/v1.2_20251009_211345_templates_cim_detail.html templates/cim_detail.html
+   cp backups/v1.2_20251009_211345_templates_inc_detail.html templates/inc_detail.html
+   cp backups/v1.2_20251009_211345_templates_inv_detail.html templates/inv_detail.html
+   cp backups/v1.2_20251009_211345_templates_login.html templates/login.html
+
+4. Restart application:
+   python3 app.py
+
+=============================================================================
+VERIFY RESTORE
+=============================================================================
+
+After restore, verify:
+- Application starts without errors
+- Can login at http://localhost:5002
+- All features work as expected
+
+=============================================================================

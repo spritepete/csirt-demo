@@ -1,0 +1,25 @@
+CSIRT Demo - Backup Manifest
+========================================
+Backup Name:     v1.2_20251009_211345
+Version:         v1.2
+Created:         Thu Oct  9 21:13:46 CEST 2025
+Hostname:        Peters-MacBook-Pro.local
+User:            petersprajc
+========================================
+
+Files Included:
+-rw-r--r--@ 1 petersprajc  staff   3.5K Oct  9 21:13 backups/v1.2_20251009_211345_app.py
+-rw-r--r--@ 1 petersprajc  staff    11K Oct  9 21:13 backups/v1.2_20251009_211345_cim_routes.py
+-rw-r--r--@ 1 petersprajc  staff    84K Oct  9 21:13 backups/v1.2_20251009_211345_database.db
+-rw-r--r--@ 1 petersprajc  staff    18K Oct  9 21:13 backups/v1.2_20251009_211345_inc_routes.py
+-rw-r--r--@ 1 petersprajc  staff   4.7K Oct  9 21:13 backups/v1.2_20251009_211345_inv_routes.py
+-rw-r--r--@ 1 petersprajc  staff   306B Oct  9 21:13 backups/v1.2_20251009_211345_manifest.txt
+-rw-r--r--@ 1 petersprajc  staff    12K Oct  9 21:13 backups/v1.2_20251009_211345_models.py
+-rw-r--r--@ 1 petersprajc  staff    21K Oct  9 21:13 backups/v1.2_20251009_211345_templates_cim_detail.html
+-rw-r--r--@ 1 petersprajc  staff    26K Oct  9 21:13 backups/v1.2_20251009_211345_templates_inc_detail.html
+-rw-r--r--@ 1 petersprajc  staff    11K Oct  9 21:13 backups/v1.2_20251009_211345_templates_inv_detail.html
+-rw-r--r--@ 1 petersprajc  staff    10K Oct  9 21:13 backups/v1.2_20251009_211345_templates_login.html
+-rw-r--r--@ 1 petersprajc  staff    14K Oct  9 21:13 backups/v1.2_20251009_211345_user_routes.py
+
+To restore this backup, run:
+./rollback_version.sh v1.2_20251009_211345
